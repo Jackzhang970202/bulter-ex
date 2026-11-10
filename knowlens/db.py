@@ -92,13 +92,6 @@ CREATE TABLE IF NOT EXISTS filter_rules(
   id TEXT PRIMARY KEY, space_id TEXT DEFAULT '', pattern TEXT,
   category TEXT DEFAULT '', note TEXT DEFAULT '', active INTEGER DEFAULT 1,
   created_at TEXT);
-CREATE TABLE IF NOT EXISTS cc_projects(
-  id TEXT PRIMARY KEY, space_id TEXT, name TEXT, path TEXT UNIQUE,
-  enabled INTEGER DEFAULT 1, last_scan TEXT, created_at TEXT);
-CREATE TABLE IF NOT EXISTS cc_sessions(
-  id TEXT PRIMARY KEY, project_id TEXT, space_id TEXT, file TEXT,
-  session_id TEXT, title TEXT, summary TEXT,
-  message_count INTEGER DEFAULT 0, imported_at TEXT);
 CREATE TABLE IF NOT EXISTS events(
   id INTEGER PRIMARY KEY AUTOINCREMENT, space_id TEXT, ref TEXT,
   type TEXT, payload JSON DEFAULT '{}', created_at TEXT);

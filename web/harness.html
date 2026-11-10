@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>KnowLens · 运行</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%231f1e1b'/%3E%3Ctext x='16' y='22' font-size='16' text-anchor='middle' fill='%23f7f5f0' font-family='sans-serif'%3E%E9%89%B4%3C/text%3E%3C/svg%3E">
+<link rel="stylesheet" href="/static/harness.css?v=20261110g">
+</head>
+<body>
+<div id="app">
+  <aside id="sessions">
+    <div class="brand">
+      <span class="mark">✳</span>
+      <div>
+        <b>KnowLens</b>
+        <small>Harness · 运行记录</small>
+      </div>
+    </div>
+    <button class="new-run" id="btn-new">
+      <span class="plus">＋</span> 新任务
+    </button>
+    <div class="side-label">最近</div>
+    <div id="session-list" class="session-list"></div>
+    <div class="side-foot">
+      <a href="/">← 返回工作台</a>
+      <span>v0.3.0</span>
+    </div>
+  </aside>
+
+  <main id="main">
+    <header class="topbar">
+      <div class="tb-title">
+        <h1 id="session-title">新任务</h1>
+        <div class="tb-meta">
+          <span class="status-text" id="status-text">空闲</span>
+          <span id="session-meta"></span>
+        </div>
+      </div>
+      <div class="spacer"></div>
+      <button class="icon-btn hidden" id="btn-resume" title="从最后一个完整步骤继续">继续</button>
+      <button class="icon-btn" id="btn-fork" title="复制当前历史为新分支">分叉</button>
+      <button class="icon-btn" id="btn-export" title="导出 JSONL">导出</button>
+      <button class="icon-btn danger" id="btn-cancel" disabled>停止</button>
+    </header>
+
+    <section id="timeline" class="timeline">
+      <div class="empty">
+        <div class="empty-eyebrow">运行记录</div>
+        <h2>让 AI 跑完，再回来检查</h2>
+        <p>给它一个目标。推理、工具调用、审批和产物会按顺序出现在这里，每一步都能展开、回放和导出。</p>
+        <div class="examples">
+          <button class="example" data-q="检索本空间里关于报销流程的规定，列出关键步骤并给出文档与页码。">检索报销流程并给出引用</button>
+          <button class="example" data-q="先列出完成本次分析的步骤，再计算 1287 * 43，最后用一句话总结。">计划 → 计算 → 总结</button>
+          <button class="example" data-q="把结论整理成一份 markdown 报告并保存为产物。">生成并保存报告产物</button>
+        </div>
+      </div>
+    </section>
+
+    <footer class="composer">
+      <div class="composer-box">
+        <textarea id="input" rows="1" placeholder="分配一个任务，或问任何问题"></textarea>
+        <div class="composer-bar">
+          <div class="chips">
+            <label class="chip">空间
+              <select id="space"><option value="">不绑定</option></select>
+            </label>
+            <label class="chip">角色
+              <select id="profile">
+                <option value="kb">知识助手</option>
+                <option value="analyst">数据分析</option>
+                <option value="ops">平台运维</option>
+                <option value="builder">Agent 构建</option>
+              </select>
+            </label>
+            <label class="chip">审批
+              <select id="approval">
+                <option value="ask">高风险需审批</option>
+                <option value="auto">全部自动</option>
+              </select>
+            </label>
+            <label class="chip">步数
+              <select id="max-steps">
+                <option>6</option><option selected>12</option><option>20</option><option>30</option>
+              </select>
+            </label>
+          </div>
+          <button class="send" id="btn-send" title="发送">↑</button>
+        </div>
+      </div>
+      <div class="composer-hint">Enter 发送 · Shift + Enter 换行</div>
+    </footer>
+  </main>
+
+  <aside id="inspector">
+    <div class="inspector-head">运行详情</div>
+    <div class="tabs">
+      <button class="tab active" data-tab="run">概览</button>
+      <button class="tab" data-tab="approvals">审批 <span id="ap-count" class="count hidden">0</span></button>
+      <button class="tab" data-tab="artifacts">产物 <span id="ar-count" class="count hidden">0</span></button>
+    </div>
+    <div class="inspector-body">
+      <div class="tab-panel" data-panel="run">
+        <div class="metric-row">
+          <div class="metric"><b id="m-steps">0</b><small>步骤</small></div>
+          <div class="metric"><b id="m-tools">0</b><small>工具</small></div>
+          <div class="metric"><b id="m-tokens">0</b><small>Tokens</small></div>
+          <div class="metric"><b id="m-ms">0</b><small>总耗时</small></div>
+        </div>
+        <div class="section-title">步骤</div>
+        <div id="run-tree" class="run-tree"><span class="muted">还没有运行</span></div>
+      </div>
+      <div class="tab-panel hidden" data-panel="approvals">
+        <div id="approval-list"></div>
+      </div>
+      <div class="tab-panel hidden" data-panel="artifacts">
+        <div id="artifact-list"></div>
+      </div>
+    </div>
+  </aside>
+</div>
+
+<div id="modal" class="modal hidden">
+  <div class="modal-card">
+    <div class="modal-head">
+      <b id="modal-title">产物</b>
+      <button class="icon-btn" id="modal-close">关闭</button>
+    </div>
+    <pre id="modal-body" class="modal-body"></pre>
+  </div>
+</div>
+
+<script src="/static/vendor/marked.min.js"></script>
+<script src="/static/harness.js?v=20261110g"></script>
+</body>
+</html>

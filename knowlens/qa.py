@@ -96,7 +96,9 @@ def route(space_id, question, docs, digest):
     When there are too many candidates, first coarse-rank by keyword overlap and truncate to MAX_ROUTER_DOCS,
     then let the LLM refine the selection (at most 8 docs).
     """
-    if len(docs) <= 4:
+    if len(docs) <= 8:
+        # Small spaces fit entirely in one retrieval pass; skipping the router
+        # call saves a full model round-trip.
         return {"docs": [d["doc_id"] for d in docs], "queries": [question]}
     pool = docs if len(docs) <= MAX_ROUTER_DOCS else \
         _rank_docs(question, docs)[:MAX_ROUTER_DOCS]
@@ -210,6 +212,7 @@ def answer(space_id, question, library_ids=None, tag_ids=None,
     emit({"type": "stage", "stage": "synthesize",
           "detail": f"引用验证与结构化（检索耗时 {time.time()-t0:.0f}s）"})
 
+    full = _strip_preamble(full)
     verdict = _detect_verdict(full)
     citations = _validate_citations(space_id, full, picked)
     answer_clean = _strip_cites(full)
@@ -230,12 +233,13 @@ def answer(space_id, question, library_ids=None, tag_ids=None,
             if len(full2) > len(full):
                 full = full2
                 tool_outputs = tool_outputs2
-                verdict = _detect_verdict(full)
-                citations = _validate_citations(space_id, full, docs)
-                answer_clean = _strip_cites(full)
-                missing = _extract_section(full, "【缺失】")
-                answer_clean = re.sub(
-                    r'【结论】\s*【判定[:：][^】]*】', "【结论】", answer_clean)
+            full = _strip_preamble(full)
+            verdict = _detect_verdict(full)
+            citations = _validate_citations(space_id, full, docs)
+            answer_clean = _strip_cites(full)
+            missing = _extract_section(full, "【缺失】")
+            answer_clean = re.sub(
+                r'【结论】\s*【判定[:：][^】]*】', "【结论】", answer_clean)
 
     provenance = []
     if _needs_provenance(question, focus):
@@ -471,6 +475,13 @@ def _validate_citations(space_id, text, picked_docs):
 
 
 _VERDICT_MARK = re.compile(r"【判定[:：]\s*([^】\s]+)】")
+
+
+def _strip_preamble(text):
+    """Remove narration before the structured 【结论】 section."""
+    text = text or ""
+    cut = text.find("【结论】")
+    return text[cut:] if cut > 0 else text
 
 
 def _detect_verdict(text):

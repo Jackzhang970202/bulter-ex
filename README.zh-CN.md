@@ -4,7 +4,7 @@
 
 **有出处的回答，会进化的知识。**
 
-部门级知识问答与经验演进智能体：把部门文档、图片、录音变成可检索、可引用、可核验的知识，并通过“候选 → 审核 → 规则 / 画像 → 发行版”的闭环持续进化；提供 193 项功能、驾驶舱总览、智能体平台（智能体、1,137 个可安装开源技能、专家、团队、工作流、自动化），可选接入 Claude Code 开发经验。
+部门级知识问答与经验演进智能体：把部门文档、图片、录音变成可检索、可引用、可核验的知识，并通过“候选 → 审核 → 规则 / 画像 → 发行版”的闭环持续进化；提供 193 项功能、驾驶舱总览、智能体平台（智能体、1,137 个可安装开源技能、专家、团队、工作流、自动化），以及自研的事件驱动智能体运行时（Harness）。
 
 ![License](https://img.shields.io/badge/license-MIT-blue.svg)
 ![Python](https://img.shields.io/badge/python-3.10%2B-blue.svg)
@@ -35,7 +35,7 @@
 | 录音管线 | ffmpeg 归一 → ASR → 带时间码转录 → 结构化会议纪要（议程 / 结论 / 行动项 / 术语） |
 | 经验演进 | 候选抽取、三级去重、人工审核、规则 / 画像、空间级发行版、版本化与回滚、证据回放 |
 | 驾驶舱 | 知识健康、问答判定、入库趋势、库健康、风险待办、模型调用量 |
-| Claude Code 接入（可选） | 导入开发会话提炼经验；把发行版注入项目 SessionStart hook，默认关闭 |
+| 智能体运行时（Harness） | 事件驱动的追加式会话日志：turn → step → 工具循环，逐步流式输出、审批、取消、回放与 JSONL 导出；每一步都可见、可审计 |
 
 
 ## 智能体平台（0.3.0）
@@ -128,7 +128,6 @@ docker compose up -d --build
 | `KNOWLENS_HOST` | `127.0.0.1` | 监听地址 |
 | `KNOWLENS_PORT` | `8633` | 端口 |
 | `KNOWLENS_HOME` | `./data` | 数据目录 |
-| `KNOWLENS_CC_ROOT` | `~/.claude/projects` | Claude Code 会话目录 |
 | `KNOWLENS_PDF_BACKEND` | 自动 | `pdfplumber` 强制宽松许可后端；安装 PyMuPDF 时默认用其加速 |
 
 ## 使用流程
@@ -138,7 +137,7 @@ docker compose up -d --build
 3. **上传**：支持多选、整文件夹（递归子目录）与拖拽；可勾选标签；可选择是否启用图片理解。
 4. **查看内容**：文档抽屉提供逐页浏览 / 结构树 / 标签编辑 / 图片理解清单（预览、转写、说明、单图重识别）。
 5. **提问**：输入卡中选择库与标签后提问。回答分四段：结论（能 / 不能 / 有条件 / 未覆盖）、依据（带引用）、方法或改进（推断内容明确标注）、缺失资料。展开“中间过程”可查看路由、工具调用与人话化的原始数据。
-6. **经验中心**：审核候选（支持证据回放）、维护规则、查看与回滚发行版、查看蒸馏历史；可选配置 Claude Code 开发经验。
+6. **经验中心**：审核候选（支持证据回放）、维护规则、查看与回滚发行版、查看蒸馏历史。
 7. **驾驶舱**：查看知识健康、问答质量、入库趋势、风险待办与模型调用量。
 8. **知识空间内问答**：在库详情右侧打开助手，或直接选中正文中的文字/数字问"这个数怎么来的"；回答带溯源卡，点"打开原文"跳页并高亮；面板会话按库/文档范围持久化。
 
@@ -157,14 +156,21 @@ docker compose up -d --build
 
 PDF 默认使用 **pdfplumber + pypdfium2**（宽松许可）；如自行安装 PyMuPDF，可获得更快的版面分析（其 AGPL 许可由使用者自行承担）。
 
-## 经验演进与 Claude Code
+## 经验演进
 
-- **来源**：文档入库（含会议纪要）、问答纠正、开发会话。
+- **来源**：文档入库（含会议纪要）、问答纠正。
 - **去重**：已批准 / 已拒绝同义候选静默；与生效规则同义时记一次纠偏；待审同义候选合并证据。
 - **人工把关**：候选必须审核通过才进入问答提示词；模型不会自动改写规则。
 - **发行版**：每次问答注入当前 digest；版本化、可回滚、超 20KB 拒绝渲染并保留旧版。
-- **Claude Code 采集（可选）**：在经验中心添加代码项目路径，读取本机 `~/.claude/projects` 下对应会话，导入时自动脱敏，蒸馏为候选。
-- **Claude Code 注入（可选）**：向项目 `.claude/settings.local.json` 写入 SessionStart hook，自动备份原文件，可随时取消；服务未启动时 hook 静默退出。
+
+## 智能体运行时（Harness）
+
+`knowlens/harness/` 是纯 Python 的事件驱动运行时（不依赖 Node、不依赖任何外部 CLI）：
+
+- 追加式会话事件日志（`harness_sessions / harness_events / harness_approvals / harness_artifacts`），可导出 JSONL。
+- turn → step → 流式模型 → 工具流水线，支持审批、取消、重试与确定性上下文压缩。
+- 工具风险分级（`read / write / external / danger`），高风险需审批，大输出落 artifact。
+- `/api/harness/*` 提供会话、SSE 运行、事件回放、审批、取消与导出；运行控制台位于 `/harness`。
 
 ## 数据与安全
 
@@ -189,7 +195,13 @@ PDF 默认使用 **pdfplumber + pypdfium2**（宽松许可）；如自行安装 
 | POST | `/api/feedback` | 采纳 / 纠正 |
 | GET/POST | `/api/candidates/...` | 候选审核与证据 |
 | GET/POST | `/api/spaces/{id}/digest` | 发行版 |
-| GET/POST | `/api/spaces/{id}/cc/...` | 开发经验采集与注入 |
+| POST | `/api/harness/sessions` | 创建 Harness 会话 |
+| POST | `/api/harness/sessions/{id}/run` | 运行一轮（SSE 事件流） |
+| GET | `/api/harness/sessions/{id}/events` | 回放事件日志 |
+| POST | `/api/harness/sessions/{id}/resume` | 从最后一个完整步骤续跑 |
+| POST | `/api/harness/sessions/{id}/fork` | 分叉会话历史 |
+| POST | `/api/harness/approvals/{id}` | 批准 / 拒绝工具调用 |
+| POST | `/api/harness/questions/{id}` | 回答 `ask_user` 提问 |
 | GET/POST | `/api/platform/agents` | 智能体 CRUD、发布、版本、运行（SSE） |
 | GET | `/api/platform/skills/catalog` | 检索 1,137 个开源技能 |
 | POST | `/api/platform/skills/install` | 安装目录技能 |

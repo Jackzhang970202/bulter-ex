@@ -2,7 +2,7 @@
 
 **Answers with evidence. Knowledge that evolves.**
 
-KnowLens is a department-level knowledge Q&A and experience-evolution agent. It turns documents, images, and meeting recordings into searchable, citable, verifiable knowledge, and improves itself through a human-reviewed loop: **candidate → review → rule / profile → release**. It ships with **193 catalogued capabilities**, a knowledge cockpit, an agent platform (agents, 1,137 installable open-source skills, experts, teams, workflows, automation) and optional Claude Code experience integration.
+KnowLens is a department-level knowledge Q&A and experience-evolution agent. It turns documents, images, and meeting recordings into searchable, citable, verifiable knowledge, and improves itself through a human-reviewed loop: **candidate → review → rule / profile → release**. It ships with **193 catalogued capabilities**, a knowledge cockpit, an agent platform (agents, 1,137 installable open-source skills, experts, teams, workflows, automation) and a self-built agent harness with an event-sourced runtime.
 
 English | [简体中文](README.zh-CN.md)
 
@@ -35,7 +35,7 @@ English | [简体中文](README.zh-CN.md)
 | Audio pipeline | ffmpeg normalization → ASR → timestamped transcript → structured meeting minutes (agenda / decisions / actions / terms). |
 | Experience evolution | Candidate extraction, three-level deduplication, human review, rules / profiles, space-level release digest, versioning, rollback, and evidence replay. |
 | Cockpit | Knowledge health, answer verdicts, ingestion trends, library health, risks, and model usage. |
-| Claude Code integration (optional) | Import development sessions as experience candidates and inject the release digest into a project's SessionStart hook. Disabled by default. |
+| Agent harness | Event-sourced runtime: turn → step → tool loop, per-step streaming, approvals, cancellation, replay and JSONL export. Every intermediate step is visible and auditable. |
 
 
 ## Agent platform (0.3.0)
@@ -130,7 +130,6 @@ All configuration is supplied through environment variables or a local `.env` fi
 | `KNOWLENS_HOST` | `127.0.0.1` | Bind address |
 | `KNOWLENS_PORT` | `8633` | Port |
 | `KNOWLENS_HOME` | `./data` | Data directory |
-| `KNOWLENS_CC_ROOT` | `~/.claude/projects` | Claude Code transcript root |
 | `KNOWLENS_PDF_BACKEND` | auto | Set to `pdfplumber` to force the permissive PDF backend |
 
 ## Usage
@@ -140,7 +139,7 @@ All configuration is supplied through environment variables or a local `.env` fi
 3. **Upload** — multiple files, a whole folder (recursive), or drag and drop. Choose tags and whether to enable image understanding.
 4. **Inspect content** — the document drawer offers page-by-page browsing, a structure tree, tag editing, and an image-understanding list (preview, transcription, description, per-image re-OCR).
 5. **Ask** — select libraries and tags in the composer. Answers have four sections: conclusion (yes / no / conditional / not covered), evidence with citations, method or improvement (model inference is labelled), and missing material. Expand **Intermediate process** to inspect routing, tool calls, and human-readable raw data.
-6. **Experience center** — review candidates with evidence replay, maintain rules, inspect and roll back releases, and view distillation history. Optionally configure Claude Code experience.
+6. **Experience center** — review candidates with evidence replay, maintain rules, inspect and roll back releases, and view distillation history.
 7. **Cockpit** — monitor knowledge health, answer quality, ingestion trends, risks, and model usage.
 8. **Ask inside the knowledge space** — open the right-side assistant from a library or document, or select text/number in the document to ask "where does this number come from". Answers include a provenance card; click "open source" to jump to the page and highlight the excerpt. Panel conversations persist by scope.
 
@@ -159,14 +158,21 @@ Image-understanding results are written into the body as `[Image understanding �
 
 PDF parsing uses **pdfplumber + pypdfium2** by default (permissive licenses). If PyMuPDF is installed, it is used as a faster backend; its AGPL license is the user's responsibility.
 
-## Evolution and Claude Code
+## Evolution
 
-- **Sources**: document ingestion (including meeting minutes), Q&A corrections, and development sessions.
+- **Sources**: document ingestion (including meeting minutes) and Q&A corrections.
 - **Deduplication**: approved/rejected synonymous candidates are silent; a candidate synonymous with an active rule increments the rule's correction count; pending synonyms merge evidence.
 - **Human review**: candidates only enter the Q&A prompt after approval; the model never rewrites rules on its own.
 - **Release digest**: injected into every Q&A call, versioned, rollback-able, and rejected above 20 KB (the previous version is kept).
-- **Claude Code capture (optional)**: add a code project path in the experience center; KnowLens reads the matching sessions under `~/.claude/projects`, masks sensitive data, and distils candidates.
-- **Claude Code injection (optional)**: writes a SessionStart hook into the project's `.claude/settings.local.json`, backs up the original file, and can be removed at any time. The hook exits silently when the service is down.
+
+## Agent harness
+
+`knowlens/harness/` is a pure-Python, event-sourced agent runtime (no Node, no external CLI):
+
+- Append-only session event log (`harness_sessions / harness_events / harness_approvals / harness_artifacts`), exportable as JSONL.
+- Turn → step → streaming model → tool pipeline, with approvals, cancellation, retries and deterministic compaction.
+- Tool risk levels (`read / write / external / danger`), high-risk approval, and large outputs spilled to artifacts.
+- `/api/harness/*` provides session CRUD, SSE run streaming, event replay, approvals, cancellation and export. The run console lives at `/harness`.
 
 ## Data and security
 
@@ -191,7 +197,13 @@ PDF parsing uses **pdfplumber + pypdfium2** by default (permissive licenses). If
 | POST | `/api/feedback` | Accept / correct an answer |
 | GET/POST | `/api/candidates/...` | Candidate review and evidence |
 | GET/POST | `/api/spaces/{id}/digest` | Release digest |
-| GET/POST | `/api/spaces/{id}/cc/...` | Claude Code capture and injection |
+| POST | `/api/harness/sessions` | Create a harness session |
+| POST | `/api/harness/sessions/{id}/run` | Run a turn (SSE event stream) |
+| GET | `/api/harness/sessions/{id}/events` | Replay the event log |
+| POST | `/api/harness/sessions/{id}/resume` | Resume from the last complete step |
+| POST | `/api/harness/sessions/{id}/fork` | Branch the session history |
+| POST | `/api/harness/approvals/{id}` | Approve or reject a tool call |
+| POST | `/api/harness/questions/{id}` | Answer an `ask_user` question |
 | GET/POST | `/api/platform/agents` | Agent CRUD, publish, versions, run (SSE) |
 | GET | `/api/platform/skills/catalog` | Search the 1,137-skill open catalog |
 | POST | `/api/platform/skills/install` | Install a catalog skill |

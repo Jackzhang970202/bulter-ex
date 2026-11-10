@@ -2188,7 +2188,7 @@ window.KP = (function () {
             <button class="btn sm ghost" onclick="KP.runDetail('${r.id}')">查看</button></div>`).join("")}</div></div>`;
     if (window.echarts) {
       initChart("kp-trend", {
-        color: ["#2f7df6", "#e25563"],
+        color: ["#3f7a5e", "#a33d26"],
         tooltip: { trigger: "axis" },
         legend: { data: ["运行", "失败"], right: 0, top: 0,
           textStyle: { color: cssVar("--text-3"), fontSize: 10 } },

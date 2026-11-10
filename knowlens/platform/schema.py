@@ -150,6 +150,8 @@ def init():
             c.execute(f"ALTER TABLE {table} ADD COLUMN kb_ids JSON "
                       "DEFAULT '[]'")
     c.commit()
+    from ..harness import events as harness_events
+    harness_events.init()
     seed()
 
 

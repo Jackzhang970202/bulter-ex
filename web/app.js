@@ -345,8 +345,8 @@ function updateClock() {
     `<small>${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} 周${w}</small>`;
 }
 
-const CHART_PALETTE = ["#2f7df6", "#19c5d6", "#7a5cff", "#e97b2f",
-  "#1fbc7a", "#d65b9e", "#5b8def", "#9b7bff"];
+const CHART_PALETTE = ["#d97757", "#3f7a5e", "#b08a3e", "#8d887d",
+  "#a33d26", "#6b7f76", "#c9a227", "#5b6b66"];
 const TYPE_LABEL = { pdf: "PDF", docx: "Word", pptx: "PPT", xlsx: "Excel",
   xls: "Excel", md: "Markdown", txt: "文本", image: "图片", audio: "录音",
   unknown: "其他" };
@@ -591,15 +591,15 @@ function initDashboardCharts(d) {
         lineStyle: { width: 3 }, areaStyle: { opacity: .16 },
         data: d.trend.map(x => x.qa) },
       { name: "入库", type: "bar", barWidth: 8,
-        itemStyle: { borderRadius: [4, 4, 0, 0], color: "rgba(25,197,214,.55)" },
+        itemStyle: { borderRadius: [4, 4, 0, 0], color: "rgba(63,122,94,.45)" },
         data: d.trend.map(x => x.docs) },
     ],
   });
 
   const vColor = name => ({
-    "能": "#1fbc7a", "不能": "#e25563", "有条件": "#e97b2f",
-    "未覆盖": "#8ba0b5", "陈述": "#2f7df6", "操作": "#19c5d6",
-    "对比": "#7a5cff", "已回答": "#5b8def",
+    "能": "#3f7a5e", "不能": "#a33d26", "有条件": "#b08a3e",
+    "未覆盖": "#918d83", "陈述": "#d97757", "操作": "#3f7a5e",
+    "对比": "#b08a3e", "已回答": "#57544c",
   }[name] || CHART_PALETTE[0]);
   const vData = Object.entries(d.qa.verdicts).map(([name, value]) =>
     ({ name, value, itemStyle: { color: vColor(name) } }));
@@ -615,7 +615,8 @@ function initDashboardCharts(d) {
     }],
     graphic: [{ type: "text", left: "center", top: "46%",
       style: { text: String(d.qa.total), fill: cssVar("--text-1"),
-        fontSize: 24, fontWeight: 800, textAlign: "center" } },
+        fontSize: 26, fontWeight: 400, textAlign: "center",
+        fontFamily: '"Songti SC","SimSun",Georgia,serif' } },
       { type: "text", left: "center", top: "58%",
         style: { text: "问答", fill: text3, fontSize: 10, textAlign: "center" } }],
   });
@@ -709,14 +710,6 @@ async function renderSettings() {
         <button class="btn sm ${theme === "dark" ? "primary" : ""}" onclick="setTheme('dark')">Midnight</button>
       </span></div>
       <div class="help">浅色玻璃为默认主题，深色适合暗光环境。</div>
-    </div>
-    <div class="dash-card reveal">
-      <div class="dc-head"><h3>Claude Code 接入</h3></div>
-      <div class="setting-row"><span class="k">经验采集</span>
-        <span class="v">可选，默认关闭（仅采集你选择的项目）</span></div>
-      <div class="setting-row"><span class="k">发行版注入</span>
-        <span class="v">可选，默认关闭（写入项目本地配置，可撤销）</span></div>
-      <div class="help">采集与注入在"经验中心 → 开发经验"中配置。</div>
     </div>
     <div class="dash-card reveal">
       <div class="dc-head"><h3>关于</h3></div>
@@ -2472,12 +2465,7 @@ async function renderEvolve() {
     </div>
   </div>
   <div class="panes" style="margin-top:18px">
-    <div class="pane">
-      <div class="ph">开发经验（Claude Code）
-        <span class="badge gray" style="font-size:10px">可选 · 本地读取</span></div>
-      <div class="pb" id="cc-box"><span class="muted">加载中…</span></div>
-    </div>
-    <div class="pane">
+    <div class="pane" style="grid-column:1/-1">
       <div class="ph">蒸馏历史<span class="count">${runs.length}</span></div>
       <div class="pb">${runs.slice(0, 5).map(r => `<div class="dv-row">
         <span class="badge ${r.status === "done" ? "ok" : r.status === "failed" ? "err" : "warn"}">${esc(r.status)}</span>
@@ -2486,14 +2474,12 @@ async function renderEvolve() {
       </div>`).join("") || '<span class="muted">还没有蒸馏记录</span>'}</div>
     </div>
   </div>`;
-  renderCC();
 }
 
 function sourceHuman(src) {
   if (!src) return "来源未知";
   if (src.startsWith("ingest:")) return "来自文档入库";
   if (src.startsWith("qa_fix:")) return "来自问答纠正";
-  if (src.startsWith("cc:")) return "来自 Claude Code 会话";
   if (src.startsWith("manual")) return "手动添加";
   if (src.includes("repeat:R")) return "重复出现的规则";
   return "自动抽取";
@@ -2512,64 +2498,6 @@ async function showEvidence(cid) {
         <div class="md" style="font-size:12.5px">${md2html(x.excerpt || "").html}</div>
       </div>`).join("") : '<div class="muted">该候选没有可回放的证据。</div>'}`,
     `<button class="btn" onclick="closeModal()">关闭</button>`);
-}
-
-async function renderCC() {
-  const box = $("#cc-box");
-  if (!box) return;
-  let rows = [];
-  try { rows = await api(`/api/spaces/${state.space}/cc/projects`); }
-  catch (e) { box.innerHTML = `<span class="muted">加载失败：${esc(e.message)}</span>`; return; }
-  box.innerHTML = (rows.map(p => `
-    <div class="dv-row">
-      <span class="mono">${esc(p.name)}</span>
-      <span style="flex:1;font-size:11.5px;color:var(--text-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(p.path)}</span>
-      <span class="badge gray" style="font-size:10px">${p.session_count} 个会话</span>
-      ${p.injected ? '<span class="badge ok" style="font-size:10px">已注入</span>' : ""}
-      <button class="btn sm" onclick="ccImport('${p.id}')">导入最近会话</button>
-      <button class="btn sm" onclick="ccInject('${p.id}','${p.injected ? "uninstall" : "install"}')">${p.injected ? "取消注入" : "注入发行版"}</button>
-      <button class="btn sm ghost" onclick="ccRemove('${p.id}')">移除</button>
-    </div>`).join("") || '<span class="muted">尚未添加项目。添加你使用 Claude Code 的代码目录，即可导入开发经验。</span>')
-    + `<div class="mt8 flex gap8">
-        <input class="input" id="cc-path" placeholder="代码项目路径，例如 D:\\work\\my-project" style="flex:1">
-        <button class="btn" onclick="ccAdd()">添加项目</button>
-      </div>
-      <div class="help mt8">仅读取本机 Claude Code 会话；导入时自动脱敏。注入会写入项目的
-        .claude/settings.local.json（自动备份，可取消）。</div>`;
-}
-
-async function ccAdd() {
-  const path = $("#cc-path").value.trim();
-  if (!path) return toast("请填写项目路径", "err");
-  try {
-    await jpost(`/api/spaces/${state.space}/cc/projects`, { path });
-    toast("项目已添加", "ok"); renderCC();
-  } catch (e) { toast("添加失败：" + e.message, "err"); }
-}
-async function ccImport(pid) {
-  toast("正在导入并蒸馏，请稍候…");
-  try {
-    const r = await jpost(`/api/cc/projects/${pid}/import`, { limit: 3 });
-    const n = (r.imported || []).reduce((a, x) => a + (x.candidates || 0), 0);
-    toast(`导入 ${(r.imported || []).length} 个会话，生成候选 ${n} 条`, "ok");
-    renderEvolve();
-  } catch (e) { toast("导入失败：" + e.message, "err"); }
-}
-async function ccInject(pid, action) {
-  const msg = action === "install"
-    ? "将修改该项目的 .claude/settings.local.json 并自动备份，继续？"
-    : "取消该项目的发行版注入？";
-  if (!confirm(msg)) return;
-  try {
-    await jpost(`/api/cc/projects/${pid}/inject`, { action });
-    toast(action === "install" ? "已注入，下次 Claude Code 会话生效" : "已取消注入", "ok");
-    renderCC();
-  } catch (e) { toast("操作失败：" + e.message, "err"); }
-}
-async function ccRemove(pid) {
-  if (!confirm("移除该项目？已导入的候选不受影响。")) return;
-  await api(`/api/cc/projects/${pid}`, { method: "DELETE" });
-  renderCC();
 }
 
 async function approveCand(id) {

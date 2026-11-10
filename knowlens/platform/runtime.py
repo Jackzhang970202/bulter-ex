@@ -223,164 +223,22 @@ def _with_extras(agent, extra_skills=None, extra_tools=None, extra_kb=None):
 def stream_agent(agent, prompt, user_id="", session_id="", by_expert="",
                  input_meta=None, file_ids=None, extra_skills=None,
                  extra_tools=None, kb_ids=None):
-    """Yield SSE-ready events for one agent turn."""
-    agent = _with_extras(agent, extra_skills, extra_tools, kb_ids)
-    started = time.time()
-    run_id = _record_run("agent", agent["id"], prompt[:120], user_id,
-                         agent.get("space_id") or "",
-                         input_meta or {"prompt": prompt})
-    session_id = _ensure_session(session_id, "agent", agent["id"], user_id,
-                                 prompt[:60])
-    _save_message(session_id, "user", prompt)
-    total = {"in": 0, "out": 0}
-    yield {"type": "run_start", "run_id": run_id, "session_id": session_id,
-           "agent": {"id": agent["id"], "name": agent["name"]},
-           "by_expert": by_expert, "executor": "platform"}
-    try:
-        system, snippets, used_skills, mems, attach_names = build_system(
-            agent, user_id, prompt, file_ids=file_ids)
-        messages = [{"role": "system", "content": system}]
-        messages.extend(_history(session_id)[:-1] or [])
-        messages.append({"role": "user", "content": prompt})
-        db.x("UPDATE pf_runs SET prompt=? WHERE id=?",
-             (system[:60000], run_id))
-        tool_names = [t for t in services.as_list(agent.get("tool_ids"))
-                      if t in tools.TOOLS]
-        schemas = tools.schemas(tool_names)
-        seq = 0
-        if attach_names:
-            seq = 1
-            _step(run_id, 1, "attachment", "附件",
-                  {"count": len(attach_names)}, ", ".join(attach_names))
-            yield {"type": "attachment", "run_id": run_id, "seq": 1,
-                   "names": attach_names}
-        final_text = ""
-        max_steps = max(1, min(int(agent.get("max_steps") or 6), 12))
-        for step_index in range(max_steps):
-            if _cancelled(run_id):
-                _finish_run(run_id, "cancelled", final_text, "用户取消", total,
-                            started)
-                yield {"type": "error", "run_id": run_id, "code": "cancelled",
-                       "message": "运行已取消"}
-                return
-            seq += 1
-            step_start = time.time()
-            calls, text, usage = [], "", {"in": 0, "out": 0}
-            yield {"type": "step", "run_id": run_id, "seq": seq,
-                   "name": f"模型推理 {step_index + 1}/{max_steps}",
-                   "status": "running"}
-            for event in llm_client.stream(
-                    messages, tools=schemas,
-                    model=agent.get("model") or "",
-                    temperature=_temperature(agent.get("temperature")),
-                    max_tokens=4000):
-                typ = event.get("type")
-                if typ == "delta":
-                    text += event.get("text") or ""
-                    yield {"type": "delta", "run_id": run_id,
-                           "text": event.get("text") or ""}
-                elif typ == "tool_calls":
-                    calls = event.get("calls") or []
-                elif typ == "usage":
-                    usage = event
-                elif typ == "channel":
-                    db.x("UPDATE pf_runs SET executor=? WHERE id=?",
-                         ("platform:" + (event.get("name") or ""), run_id))
-            _usage_add(total, usage)
-            final_text = text or final_text
-            _step(run_id, seq, "llm", f"模型推理 {step_index + 1}",
-                  {"messages": len(messages)},
-                  text or ("(tool calls)" if calls else ""),
-                  ms=services.elapsed_ms(step_start))
-            if not calls:
-                break
-            messages.append({"role": "assistant", "content": text,
-                             "tool_calls": calls})
-            for i, call in enumerate(calls):
-                seq += 1
-                call_start = time.time()
-                if not tool_allowed(call["name"], user_id):
-                    result = {"error": "该工具需要编辑者权限"}
-                else:
-                    result = tools.execute(
-                        call["name"], call.get("arguments") or {},
-                        {"space_id": agent.get("space_id"),
-                         "library_ids": services.as_list(agent.get("library_ids")),
-                         "run_id": run_id, "user_id": user_id,
-                         "agent_id": agent.get("id"),
-                         "delegation_depth": 0})
-                yield {"type": "tool_call", "run_id": run_id, "seq": seq,
-                       "name": call["name"], "arguments": call.get("arguments")}
-                out_text = _safe_outputs(result)
-                _step(run_id, seq, "tool", call["name"],
-                      call.get("arguments") or {}, out_text,
-                      ms=services.elapsed_ms(call_start))
-                yield {"type": "tool_result", "run_id": run_id, "seq": seq,
-                       "name": call["name"], "output": out_text[:4000]}
-                messages.append({"role": "tool", "content": out_text,
-                                 "tool_call_id": call.get("id") or
-                                 f"call_{i}"})
-        output = final_text or "（模型没有返回内容）"
-        _save_message(session_id, "assistant", output,
-                      {"run_id": run_id, "agent_id": agent["id"]})
-        _finish_run(run_id, "done", output, "", total, started)
-        if agent.get("space_id") and output:
-            _artifact(run_id, agent["name"] + "-answer", output)
-        yield {"type": "result", "run_id": run_id, "session_id": session_id,
-               "output": output,
-               "usage": total,
-               "context": {"snippets": snippets, "skills": used_skills,
-                           "memories": mems}}
-        yield {"type": "done", "run_id": run_id}
-    except Exception as exc:
-        message = f"{type(exc).__name__}: {exc}"
-        code = getattr(exc, "code", "internal")
-        _finish_run(run_id, "failed", "", message, total, started)
-        memory.extract_failed_run(agent["id"], prompt, message, user_id)
-        services.notify(user_id, "run_failed", "智能体运行失败",
-                        f"{agent['name']}：{message}", "#agents")
-        yield {"type": "error", "run_id": run_id, "code": code,
-               "message": message, "retryable": getattr(exc, "retryable", False)}
+    """Yield SSE-ready events for one agent turn (harness-backed)."""
+    from . import harness_bridge
+    yield from harness_bridge.stream_agent(
+        agent, prompt, user_id=user_id, session_id=session_id,
+        by_expert=by_expert, input_meta=input_meta, file_ids=file_ids,
+        extra_skills=extra_skills, extra_tools=extra_tools, kb_ids=kb_ids)
 
 
 def agent_answer(agent, prompt, user_id="", context="", depth=0,
                  file_ids=None, extra_skills=None, extra_tools=None,
                  kb_ids=None):
     """Non-streaming agent turn used by teams, workflows and evaluations."""
-    agent = _with_extras(agent, extra_skills, extra_tools, kb_ids)
-    system, _, _, _, _ = build_system(agent, user_id, prompt,
-                                      file_ids=file_ids)
-    messages = [{"role": "system", "content": system},
-                {"role": "user", "content": prompt}]
-    tool_names = [t for t in services.as_list(agent.get("tool_ids"))
-                  if t in tools.TOOLS]
-    schemas = tools.schemas(tool_names)
-    total = {"in": 0, "out": 0}
-    text = ""
-    for _ in range(max(1, min(int(agent.get("max_steps") or 4), 8))):
-        data = llm_client.complete(
-            messages, tools=schemas, model=agent.get("model") or "",
-            temperature=_temperature(agent.get("temperature")), max_tokens=3000)
-        _usage_add(total, data.get("usage"))
-        text = data.get("text") or text
-        if not data.get("tool_calls"):
-            break
-        calls = data["tool_calls"]
-        messages.append({"role": "assistant", "content": text, "tool_calls": calls})
-        for i, call in enumerate(calls):
-            if not tool_allowed(call["name"], user_id):
-                result = {"error": "该工具需要编辑者权限"}
-            else:
-                result = tools.execute(call["name"], call.get("arguments") or {},
-                                       {"space_id": agent.get("space_id"),
-                                        "library_ids": services.as_list(
-                                            agent.get("library_ids")),
-                                        "user_id": user_id,
-                                        "agent_id": agent.get("id"),
-                                        "delegation_depth": depth})
-            messages.append({"role": "tool", "content": _safe_outputs(result),
-                             "tool_call_id": call.get("id") or f"call_{i}"})
-    return {"text": text or "（无输出）", "usage": total}
+    from . import harness_bridge
+    return harness_bridge.answer(
+        agent, prompt, user_id=user_id, depth=depth, file_ids=file_ids,
+        extra_skills=extra_skills, extra_tools=extra_tools, kb_ids=kb_ids)
 
 
 # ────────────────────────── teams ──────────────────────────

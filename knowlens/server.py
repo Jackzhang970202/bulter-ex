@@ -17,7 +17,7 @@ from fastapi import FastAPI, HTTPException, UploadFile, File, Form, Request
 from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 
-from . import (cc, config, db, evolution, ingest, kb, llm, privacy, qa)
+from . import (config, db, evolution, ingest, kb, llm, privacy, qa)
 
 app = FastAPI(title="dept-kb-agent")
 
@@ -943,13 +943,6 @@ def candidate_evidence(cid: str):
                     text += "\n\n用户纠正：" + ev["correction"]
                 out.append({"type": "qa", "title": ev["question"][:80],
                             "excerpt": privacy.mask(text[:800], c["space_id"])})
-        elif "cc_session" in e:
-            cs = db.one("SELECT * FROM cc_sessions WHERE id=?",
-                        (e["cc_session"],))
-            if cs:
-                out.append({"type": "cc", "title": cs["title"],
-                            "excerpt": privacy.mask(cs["summary"] or "",
-                                                    c["space_id"])})
     return {"statement": c["statement"], "evidence": out}
 
 
@@ -958,66 +951,6 @@ def distill_runs(sid: str):
     _space(sid)
     return db.q("SELECT * FROM distill_runs WHERE space_id=? "
                 "ORDER BY started_at DESC LIMIT 12", (sid,))
-
-
-# ────────────────────────── Claude Code development experience ──────────────────────────
-
-@app.get("/api/spaces/{sid}/cc/projects")
-def cc_projects(sid: str):
-    _space(sid)
-    return cc.list_projects(sid)
-
-
-@app.post("/api/spaces/{sid}/cc/projects")
-async def cc_add_project(sid: str, req: Request):
-    _space(sid)
-    b = await req.json()
-    try:
-        pid = cc.add_project(sid, b.get("path", ""), b.get("name"))
-    except ValueError as e:
-        raise HTTPException(400, str(e))
-    return {"id": pid}
-
-
-@app.delete("/api/cc/projects/{pid}")
-def cc_remove_project(pid: str):
-    cc.remove_project(pid)
-    return {"ok": True}
-
-
-@app.post("/api/cc/projects/{pid}/import")
-async def cc_import(pid: str, req: Request):
-    try:
-        b = await req.json()
-    except Exception:
-        b = {}
-    try:
-        res = cc.import_recent(pid, int(b.get("limit", 3)))
-    except ValueError as e:
-        raise HTTPException(400, str(e))
-    return {"imported": res}
-
-
-@app.get("/api/cc/projects/{pid}/sessions")
-def cc_sessions(pid: str):
-    return db.q("SELECT id,title,message_count,imported_at FROM cc_sessions "
-                "WHERE project_id=? ORDER BY imported_at DESC LIMIT 20",
-                (pid,))
-
-
-@app.post("/api/cc/projects/{pid}/inject")
-async def cc_inject(pid: str, req: Request):
-    try:
-        b = await req.json()
-    except Exception:
-        b = {}
-    action = b.get("action", "install")
-    if action not in ("install", "uninstall"):
-        raise HTTPException(400, "action 必须是 install 或 uninstall")
-    try:
-        return cc.inject(pid, action)
-    except ValueError as e:
-        raise HTTPException(400, str(e))
 
 
 @app.get("/api/spaces/{sid}/digest")
@@ -1073,6 +1006,11 @@ def index():
     return FileResponse(os.path.join(WEB, "index.html"))
 
 
+@app.get("/harness")
+def harness_page():
+    return FileResponse(os.path.join(WEB, "harness.html"))
+
+
 @app.get("/share/{token}")
 def share_page(token: str):
     return FileResponse(os.path.join(WEB, "share.html"))
@@ -1092,12 +1030,14 @@ if os.environ.get("KNOWLENS_PLATFORM", "1") != "0":
     from .platform import api_catalog, api_ops, api_workflows
     from .kb2 import api as kb2_api
     from .kbstore import api as kb_api, api_models, api_parsers
+    from .harness import api as harness_api
     app.include_router(api_catalog.router)
     app.include_router(api_workflows.router)
     app.include_router(api_ops.router)
     app.include_router(kb2_api.router)
     app.include_router(api_models.router)
     app.include_router(kb_api.router)
+    app.include_router(harness_api.router)
     app.include_router(api_parsers.router)
 
 
@@ -1111,9 +1051,11 @@ def run():
         from .kb2 import engine as kb2_engine
         from .kbstore import migrate as kb_migrate
         from .kbstore import schema as kb_schema
+        from .harness import events as harness_events
         pf_schema.init()
         kb2_engine.init()
         kb_schema.init()
+        harness_events.init()
         if os.environ.get("KNOWLENS_KB_MIGRATE", "1") != "0":
             try:
                 kb_migrate.run()

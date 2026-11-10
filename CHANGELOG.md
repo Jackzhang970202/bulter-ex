@@ -5,6 +5,18 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 ## [Unreleased]
 
 ### Added
+- **Self-built harness (event-sourced agent runtime)**: `knowlens/harness/` appends every session fact to SQLite (`harness_sessions / harness_events / harness_approvals / harness_artifacts`), projects model-visible history from the log, compacts deterministically without losing events, and exports JSONL. `/api/harness/*` provides sessions, SSE runs, replay, approvals, cancellation, artifacts, fork and export.
+- **Harness-backed platform runs**: `stream_agent` and `agent_answer` now execute through the harness loop, so agents, team members and workflow agent nodes share the same turn/step/tool event model. The legacy platform SSE contract (`run_start / step / delta / tool_call / tool_result / result / done`) and `pf_runs` / `pf_run_steps` persistence are preserved.
+- **Run console at `/harness`**: live SSE timeline, collapsible tool rows, approvals, artifacts, run inspector, JSONL export, fork and replay after refresh, in the unified warm-ivory design language.
+- **Design system v3**: warm ivory / ink / coral tokens, serif accents and restrained surfaces applied across the cockpit, knowledge base, chat, agent platform and run console.
+- **Per-call timing**: every harness step records `model_ms`, `approval_ms`, total `ms` and each tool's `ms`; the run console shows step latency, tool latency, approval wait and total duration, and the JSONL export carries the same fields.
+- **Faster small-space Q&A**: when a space has ≤ 8 candidate documents the router model call is skipped, cutting first-token latency from ~14 s to ~5 s in the 5-document smoke test.
+- **Resume and interaction**: `POST /sessions/{id}/resume` rebuilds messages from the event log and drops incomplete tool steps; `ask_user` asks a question in the timeline and waits for an answer, recorded as `question/required` → `question/answered`.
+
+### Removed
+- **Claude Code experience integration**: `cc.py`, the `cc_projects` / `cc_sessions` schema, `/api/spaces/{id}/cc/*` routes, the experience-center UI, the SessionStart injection script and their tests. Existing databases keep the old tables as inert archives.
+
+### Added
 - **Knowledge Hub port, wave 1–3**: adaptive chunker (profiler / heading / heuristic / recursive, parent-child, token limit, preview), parser registry (pypdfium2 PDF with page markers, DOCX/PPTX/XLSX/CSV/HTML/EPUB/MHTML/images/audio, optional MarkItDown), unified ingestion into `documents`/`chunks`/`document_versions`, unified retrieval (FTS + LIKE fallback + validity filter + parent expansion + optional vector with RRF and rerank), and `/api/kbs` CRUD/upload/search/reparse endpoints.
 - **Sensitive gate and duplicate detection**: local rule set (credentials, PII, classification marks, custom terms) with pass/redact/review/block decisions and mask-based redaction; MinHash + Winnowing duplicate detection with canonical relations, coverage/jaccard evidence and review status.
 - **FAQ, manual and URL imports**: FAQ-type knowledge bases with standard/similar/negative questions, answer strategies, JSON/CSV import-export and similarity search; manual Markdown and URL ingestion share the parsing/chunking pipeline; tree mode now emits nested section chunks.
