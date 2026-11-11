@@ -1011,6 +1011,24 @@ def harness_page():
     return FileResponse(os.path.join(WEB, "harness.html"))
 
 
+@app.get("/tasks")
+def tasks_page():
+    return FileResponse(os.path.join(WEB, "tasks.html"))
+
+
+@app.get("/manifest.webmanifest")
+def app_manifest():
+    return FileResponse(os.path.join(WEB, "manifest.webmanifest"),
+                        media_type="application/manifest+json")
+
+
+@app.get("/sw.js")
+def service_worker():
+    return FileResponse(os.path.join(WEB, "sw.js"),
+                        media_type="application/javascript",
+                        headers={"Service-Worker-Allowed": "/"})
+
+
 @app.get("/share/{token}")
 def share_page(token: str):
     return FileResponse(os.path.join(WEB, "share.html"))
@@ -1031,6 +1049,7 @@ if os.environ.get("KNOWLENS_PLATFORM", "1") != "0":
     from .kb2 import api as kb2_api
     from .kbstore import api as kb_api, api_models, api_parsers
     from .harness import api as harness_api
+    from .orchestrator import api as orchestrator_api
     app.include_router(api_catalog.router)
     app.include_router(api_workflows.router)
     app.include_router(api_ops.router)
@@ -1038,6 +1057,7 @@ if os.environ.get("KNOWLENS_PLATFORM", "1") != "0":
     app.include_router(api_models.router)
     app.include_router(kb_api.router)
     app.include_router(harness_api.router)
+    app.include_router(orchestrator_api.router)
     app.include_router(api_parsers.router)
 
 
@@ -1052,15 +1072,18 @@ def run():
         from .kbstore import migrate as kb_migrate
         from .kbstore import schema as kb_schema
         from .harness import events as harness_events
+        from . import orchestrator
         pf_schema.init()
         kb2_engine.init()
         kb_schema.init()
         harness_events.init()
+        harness_events.recover_running()
         if os.environ.get("KNOWLENS_KB_MIGRATE", "1") != "0":
             try:
                 kb_migrate.run()
             except Exception as exc:
                 print("kbstore migration skipped:", exc)
         pf_scheduler.start()
+        orchestrator.init(start_triggers=True)
     llm.init()
     uvicorn.run(app, host=config.HOST, port=config.PORT, log_level="warning")

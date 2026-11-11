@@ -13,6 +13,21 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 - **Faster small-space Q&A**: when a space has ≤ 8 candidate documents the router model call is skipped, cutting first-token latency from ~14 s to ~5 s in the 5-document smoke test.
 - **Resume and interaction**: `POST /sessions/{id}/resume` rebuilds messages from the event log and drops incomplete tool steps; `ask_user` asks a question in the timeline and waits for an answer, recorded as `question/required` → `question/answered`.
 
+### Changed
+- **WorkBuddy-style interaction pass**: task conversations now render per turn with independent run cards, live phase/elapsed time, collapsible plan cards, inline approvals/questions that keep drafts, optimistic sends, per-turn follow-ups, a `+` context menu (attachments, skills, workspace, library, execution permission), custom model/employee menus, drag-and-drop attachments, result tabs with counts, image/PDF/CSV previews, resizable result panel, command palette (`Ctrl/Cmd+K`), in-app dialogs/toasts, skeletons and mobile drawer/full-screen result sheets. `file_read` is now a read-risk tool, and harness recovery only runs at service startup.
+
+### Added
+- **Digital employee workbench (`/tasks`)**: WorkBuddy-style three-column layout — left task list and capability navigation (tasks, skills, library, connectors, automation, files, explore), center task conversation with Ask/Craft/Plan modes, model, expert, library, skills, attachments and workspace controls, right result panel with artifacts / all files / changes / preview. Each task owns an independent Harness session and workspace; files are previewed in the right panel (docx/xlsx/pptx extracted text) and can be downloaded.
+- **Task orchestration engine**: `knowlens/orchestrator/` adds tickets, lifecycle events, worker execution, wait-for-approval/question, accept/retry/stop/reply, cron triggers, inbound webhook triggers with idempotency, and an outbox with application-internal / WeCom / Slack / generic webhook delivery plus HMAC signing.
+- **Task modes and office output**: Ask filters tools to read-only, Craft executes with the full tool set, Plan writes a plan and asks for confirmation before acting. `office_write` generates Word, Excel and PowerPoint deliverables. Task attachments are injected as untrusted material into the worker prompt.
+- **Project collaboration**: projects have owner/editor/viewer members, role-gated task creation and actions, project-scoped task lists, and an activity feed fed by member and ticket events.
+- **Remote assistant**: WeCom / QQ / generic IM webhook channels with optional HMAC signatures; commands cover task list, status, continue, accept, retry and creating a task from free text.
+- **Document-source connectors**: Tencent Docs / ima / Lexiang connectors accept a gateway URL and access token, list account documents and materialise them into a shared workspace.
+- **Workspaces and real diffs**: select or create a server workspace, or import a local folder into it; file write/edit/generate revisions produce line-level unified diffs in the task’s change panel.
+- **Desktop and mobile**: `run_desktop.py` launches the server and a Chrome/Edge app window; `apps/desktop/src-tauri` provides a Tauri 2 packaging shell; a PWA manifest, service worker, icons and mobile drawer layout make the workbench installable on desktop and mobile.
+- **Queued follow-ups**: replying while a task is running queues the message and continues automatically after the current run.
+- **One-off automations and OAuth document sources**: triggers support `kind=once` with `run_at` and auto-disable after firing; Tencent Docs / ima / Lexiang connectors can exchange OAuth2 client credentials for an access token before syncing.
+
 ### Removed
 - **Claude Code experience integration**: `cc.py`, the `cc_projects` / `cc_sessions` schema, `/api/spaces/{id}/cc/*` routes, the experience-center UI, the SessionStart injection script and their tests. Existing databases keep the old tables as inert archives.
 

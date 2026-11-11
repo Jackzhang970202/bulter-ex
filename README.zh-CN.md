@@ -20,6 +20,10 @@
 |---|---|
 | ![问答](docs/images/chat.png) | ![经验中心](docs/images/experience.png) |
 
+| 数字员工工作台 |
+|---|
+| ![任务中心](docs/images/tasks.png) |
+
 ## 功能
 
 | 能力 | 说明 |
@@ -36,6 +40,14 @@
 | 经验演进 | 候选抽取、三级去重、人工审核、规则 / 画像、空间级发行版、版本化与回滚、证据回放 |
 | 驾驶舱 | 知识健康、问答判定、入库趋势、库健康、风险待办、模型调用量 |
 | 智能体运行时（Harness） | 事件驱动的追加式会话日志：turn → step → 工具循环，逐步流式输出、审批、取消、回放与 JSONL 导出；每一步都可见、可审计 |
+| 数字员工工作台 | `/tasks`：三栏任务工作台——左侧任务与能力导航，中间任务对话与执行步骤，右侧产物 / 全部文件 / 变更 / 预览；每个任务独占 Harness 会话与工作区 |
+| 模式、技能与自动化 | Ask（只读）/ Craft（执行）/ Plan（先计划再确认）；已安装技能自动匹配；cron 周期任务或单次任务、Webhook 入站、应用内 / 企微 / Slack 连接器 |
+| 办公文档交付 | `office_write` 生成 Word / Excel / PPT；二进制产物可提取文本预览并下载 |
+| 项目协作 | 项目内成员与 owner/editor/viewer 角色、成员管理、项目动态、按成员过滤任务 |
+| 远程助理 | 企微 / QQ / 通用 IM Webhook 通道，可远程列任务、查看、继续、接受、重试和直接下任务，支持 HMAC 签名 |
+| 文档源连接器 | 腾讯文档 / ima / 乐享：配置网关地址与 access token，或 OAuth2 client credentials 自动换取 token，把账号文档同步到共享工作区 |
+| 工作区与差异 | 选择/新建服务端工作区，或从本机导入文件夹；文件修订生成行级红绿 diff |
+| 桌面与移动 | `python run_desktop.py` 打开 Chrome/Edge 应用窗口；Tauri 2 壳 + PWA manifest/service worker，可安装到桌面/手机 |
 
 
 ## 智能体平台（0.3.0）
@@ -202,6 +214,17 @@ PDF 默认使用 **pdfplumber + pypdfium2**（宽松许可）；如自行安装 
 | POST | `/api/harness/sessions/{id}/fork` | 分叉会话历史 |
 | POST | `/api/harness/approvals/{id}` | 批准 / 拒绝工具调用 |
 | POST | `/api/harness/questions/{id}` | 回答 `ask_user` 提问 |
+| GET/POST | `/api/orchestrator/tickets` | 任务看板与创建任务 |
+| POST | `/api/orchestrator/tickets/{id}/{action}` | 接受 / 重试 / 停止 / 追问 |
+| GET/POST | `/api/orchestrator/triggers` | 周期自动化 |
+| POST | `/api/orchestrator/hooks/{token}` | Webhook 入站触发 |
+| GET/POST | `/api/orchestrator/connectors` | 结果推送连接器与文档源 |
+| POST | `/api/orchestrator/connectors/{id}/sync` | 同步腾讯文档 / ima / 乐享文档 |
+| GET/POST | `/api/orchestrator/projects` | 项目、成员、角色与动态 |
+| GET/POST | `/api/orchestrator/remote/channels` | 远程助理通道 |
+| POST | `/api/orchestrator/remote/hooks/{token}` | IM Webhook 入站 |
+| GET | `/api/harness/sessions/{id}/changes` | 行级文件差异 |
+| GET/POST | `/api/harness/workspaces` | 工作区选择与导入 |
 | GET/POST | `/api/platform/agents` | 智能体 CRUD、发布、版本、运行（SSE） |
 | GET | `/api/platform/skills/catalog` | 检索 1,137 个开源技能 |
 | POST | `/api/platform/skills/install` | 安装目录技能 |

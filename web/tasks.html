@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>KnowLens · 数字员工</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%231f1e1b'/%3E%3Ctext x='16' y='22' font-size='16' text-anchor='middle' fill='%23f7f5f0' font-family='sans-serif'%3E%E9%89%B4%3C/text%3E%3C/svg%3E">
+<link rel="manifest" href="/manifest.webmanifest">
+<meta name="theme-color" content="#1f1e1b">
+<link rel="stylesheet" href="/static/tasks.css?v=20261111z4">
+</head>
+<body>
+<div id="app">
+  <aside id="board">
+    <div class="brand">
+      <span class="mark">✳</span>
+      <div><b>KnowLens</b><small>数字员工 · 任务工作台</small></div>
+    </div>
+    <button class="new-task" id="btn-new">＋ 新建任务</button>
+
+    <nav class="side-nav" id="side-nav">
+      <button class="nav-btn active" data-page="tasks" data-icon="▤">任务</button>
+      <button class="nav-btn" data-page="projects" data-icon="◫">项目</button>
+      <button class="nav-btn" data-page="remote" data-icon="✆">助理</button>
+      <button class="nav-btn" data-page="skills" data-icon="✦">技能</button>
+      <button class="nav-btn" data-page="library" data-icon="▥">资料库</button>
+      <button class="nav-btn" data-page="connectors" data-icon="⚯">连接器</button>
+      <button class="nav-btn" data-page="automation" data-icon="◷">自动化</button>
+      <button class="nav-btn" data-page="files" data-icon="▢">文件</button>
+      <button class="nav-btn" data-page="explore" data-icon="✧">探索</button>
+    </nav>
+
+    <div class="side-section" id="task-side">
+      <div class="side-label">最近任务</div>
+      <div class="task-search">
+        <span class="search-ico">⌕</span>
+        <input id="task-search" placeholder="搜索任务" autocomplete="off">
+        <kbd>⌘K</kbd>
+      </div>
+      <div class="filters" id="filters">
+        <button class="filter active" data-status="">全部</button>
+        <button class="filter" data-status="todo">待我处理</button>
+        <button class="filter" data-status="active">进行中</button>
+        <button class="filter" data-status="done">已完成</button>
+        <button class="filter" data-status="failed">失败</button>
+        <button class="filter hidden" id="project-clear">× 退出项目</button>
+      </div>
+      <div class="ticket-list" id="ticket-list"></div>
+    </div>
+
+    <div class="side-section file-side" id="file-side">
+      <div class="side-label">产物与文件</div>
+      <div class="file-rail" id="file-rail"><span class="muted">选择任务后显示</span></div>
+    </div>
+
+    <div class="side-foot">
+      <a href="/">← 工作台</a>
+      <a href="/harness">运行记录 →</a>
+    </div>
+  </aside>
+
+  <main id="main">
+    <div class="mobile-bar">
+      <button class="icon-btn" id="m-board">☰</button>
+      <span>KnowLens</span>
+      <button class="icon-btn" id="m-result">结果</button>
+    </div>
+    <div class="mobile-mask" id="mobile-mask"></div>
+    <header class="topbar">
+      <div class="tb-title">
+        <h1 id="ticket-title">今天想做什么？</h1>
+        <div class="tb-meta">
+          <span class="status-text" id="ticket-status">空闲</span>
+          <span id="ticket-meta"></span>
+        </div>
+      </div>
+      <div class="spacer"></div>
+      <button class="icon-btn hidden" id="btn-retry">↻ 重试</button>
+      <button class="icon-btn hidden" id="btn-accept">✓ 接受结果</button>
+      <button class="icon-btn ghost-icon" id="btn-result" title="显示/隐藏结果面板">▥</button>
+    </header>
+
+    <section class="workbench">
+      <div id="detail" class="detail"></div>
+      <div id="page" class="page hidden"></div>
+    </section>
+
+    <footer class="composer" id="composer">
+      <div class="composer-box" id="composer-box">
+        <div class="drop-veil" id="drop-veil">
+          <b>松手添加附件</b><span>文档、表格、图片都可以</span>
+        </div>
+        <div class="ctx-chips" id="ctx-chips"></div>
+        <textarea id="goal" rows="1" placeholder="描述你要交付的结果" autocomplete="off"></textarea>
+        <div class="composer-bar">
+          <div class="ctools">
+            <button class="tool-btn round" id="c-plus" title="添加内容" aria-haspopup="menu" aria-expanded="false">＋</button>
+            <div class="seg" id="mode-seg" role="tablist" aria-label="工作模式">
+              <span class="seg-thumb" id="seg-thumb"></span>
+              <button data-mode="ask" title="只读问答，不改文件">Ask</button>
+              <button data-mode="craft" class="on" title="直接执行并交付结果">Craft</button>
+              <button data-mode="plan" title="先给计划，确认后执行">Plan</button>
+            </div>
+            <button class="tool-btn" id="c-model" aria-haspopup="menu" aria-expanded="false">
+              <span class="tool-ico">◇</span><span class="tool-label" id="model-label">默认模型</span><span class="caret">⌄</span>
+            </button>
+            <button class="tool-btn" id="c-agent" aria-haspopup="menu" aria-expanded="false">
+              <span class="tool-ico">✳</span><span class="tool-label" id="agent-label">默认数字员工</span><span class="caret">⌄</span>
+            </button>
+            <button class="tool-btn hidden" id="c-space" aria-haspopup="menu" aria-expanded="false">
+              <span class="tool-ico">▤</span><span class="tool-label" id="space-label">资料库</span><span class="caret">⌄</span>
+            </button>
+          </div>
+          <div class="cbar-right">
+            <span class="composer-hint" id="goal-hint"></span>
+            <button class="stop-pill hidden" id="btn-stop" title="停止当前执行">■ 停止</button>
+            <button class="send" id="btn-send" title="发送（Enter）" aria-label="发送">↑</button>
+          </div>
+        </div>
+        <div class="composer-foot" id="goal-foot">Enter 发送 · Shift+Enter 换行</div>
+
+        <div class="menu-pop hidden" id="plus-menu" role="menu">
+          <button class="menu-item" data-act="attach"><span class="mi-ico">⧉</span><span><b>添加附件</b><small>文档、表格、图片，最多 10 个</small></span></button>
+          <button class="menu-item" data-act="skills"><span class="mi-ico">✦</span><span><b>选择技能</b><small id="plus-skills-hint">不选则按目标自动匹配</small></span></button>
+          <button class="menu-item" data-act="workspace"><span class="mi-ico">▢</span><span><b>工作目录</b><small id="plus-ws-hint">每个任务独立目录</small></span></button>
+          <button class="menu-item" data-act="space"><span class="mi-ico">▤</span><span><b>绑定资料库</b><small id="plus-space-hint">未绑定</small></span></button>
+          <button class="menu-item" data-act="approval"><span class="mi-ico">◐</span><span><b>执行权限</b><small id="plus-approval-hint">自动执行</small></span></button>
+        </div>
+
+        <div class="menu-pop hidden" id="approval-menu" role="menu">
+          <button class="menu-item" data-approval="auto"><span class="mi-ico">◐</span><span><b>自动执行</b><small>直接写入文件并调用工具</small></span></button>
+          <button class="menu-item" data-approval="confirm"><span class="mi-ico">✋</span><span><b>写入前确认</b><small>写文件或高风险操作先问我</small></span></button>
+        </div>
+
+        <div class="menu-pop hidden" id="model-menu" role="menu"></div>
+        <div class="menu-pop hidden" id="agent-menu" role="menu"></div>
+        <div class="menu-pop hidden" id="space-menu" role="menu"></div>
+
+        <div class="skill-pop hidden" id="skill-pop">
+          <div class="pop-head"><b>选择技能</b><span class="muted" id="skill-count-text">0 已选</span></div>
+          <input id="skill-search" placeholder="搜索已安装技能…" autocomplete="off">
+          <div class="skill-picker" id="skill-picker"></div>
+          <div class="pop-foot">不选技能时，会按任务目标自动匹配。<a href="#" id="skill-manage">去技能页管理</a></div>
+        </div>
+        <div class="skill-pop hidden" id="ws-pop">
+          <div class="pop-head"><b>工作目录</b><span class="muted">文件读写都在这里</span></div>
+          <div id="ws-list" class="skill-picker"></div>
+          <div class="row2" style="margin-top:8px">
+            <input id="ws-name" placeholder="新建工作区名称">
+            <button class="btn sm" id="ws-create">新建</button>
+          </div>
+          <div class="row2" style="margin-top:6px">
+            <button class="btn sm" id="ws-import">从本机导入文件夹</button>
+            <button class="btn sm ghost" id="ws-auto">使用自动工作区</button>
+          </div>
+          <input type="file" id="ws-files" webkitdirectory multiple hidden>
+          <div class="pop-foot">导入会把本机文件夹复制到服务端工作区。</div>
+        </div>
+
+        <input type="file" id="attach-input" multiple hidden>
+      </div>
+    </footer>
+  </main>
+
+  <aside id="result">
+    <div class="result-resizer" id="result-resizer" title="拖动调整宽度"></div>
+    <div class="result-head">
+      <div class="result-tabs" id="result-tabs">
+        <button data-rtab="artifacts" class="active">产物<span class="tab-n" id="n-artifacts"></span></button>
+        <button data-rtab="files">全部文件<span class="tab-n" id="n-files"></span></button>
+        <button data-rtab="diff">变更<span class="tab-n" id="n-diff"></span></button>
+        <button data-rtab="preview">预览</button>
+      </div>
+      <button class="icon-btn" id="result-close">×</button>
+    </div>
+    <div class="result-body">
+      <div class="rpanel" data-rpanel="artifacts">
+        <div class="section-title">本次生成</div>
+        <div id="artifact-list"></div>
+      </div>
+      <div class="rpanel hidden" data-rpanel="files">
+        <div class="section-title">工作区文件</div>
+        <div id="workspace-list"></div>
+      </div>
+      <div class="rpanel hidden" data-rpanel="diff">
+        <div class="section-title">变更</div>
+        <div id="diff-list" class="muted">本任务没有记录文件变更。</div>
+      </div>
+      <div class="rpanel hidden" data-rpanel="preview">
+        <div class="preview-head">
+          <div class="preview-title"><b id="preview-name">预览</b><span id="preview-meta" class="muted"></span></div>
+          <div class="preview-acts">
+            <button class="icon-btn sm-icon hidden" id="preview-edit" title="让数字员工基于这个文件继续修改">✎</button>
+            <button class="icon-btn sm-icon hidden" id="preview-copy" title="复制内容">⧉</button>
+            <a id="preview-download" class="icon-btn sm-icon hidden" target="_blank" title="下载">↓</a>
+          </div>
+        </div>
+        <div id="preview-box" class="preview-box"><div class="preview-empty"><span>▤</span><p>点击左侧产物或文件查看内容</p></div></div>
+      </div>
+    </div>
+  </aside>
+</div>
+
+<div id="modal" class="modal hidden">
+  <div class="modal-card">
+    <div class="modal-head"><b id="modal-title">产物</b>
+      <button class="icon-btn" id="modal-close">关闭</button></div>
+    <pre id="modal-body" class="modal-body"></pre>
+  </div>
+</div>
+
+<div id="toasts" class="toasts" aria-live="polite"></div>
+
+<div id="dialog" class="dialog hidden" role="dialog" aria-modal="true">
+  <div class="dialog-card">
+    <b id="dialog-title"></b>
+    <p id="dialog-body"></p>
+    <div class="dialog-actions">
+      <button class="btn" id="dialog-cancel">取消</button>
+      <button class="btn primary" id="dialog-ok">确定</button>
+    </div>
+  </div>
+</div>
+
+<div id="palette" class="palette hidden" role="dialog" aria-modal="true">
+  <div class="palette-card">
+    <div class="palette-input"><span>⌕</span><input id="palette-input" placeholder="搜索任务、页面或操作…" autocomplete="off"></div>
+    <div id="palette-list" class="palette-list"></div>
+    <div class="palette-foot"><kbd>↑</kbd><kbd>↓</kbd> 选择 <kbd>Enter</kbd> 打开 <kbd>Esc</kbd> 关闭</div>
+  </div>
+</div>
+
+<script src="/static/vendor/marked.min.js"></script>
+<script src="/static/tasks.js?v=20261111z4"></script>
+</body>
+</html>

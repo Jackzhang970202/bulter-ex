@@ -20,7 +20,7 @@ CURATED = {
     "current_time": "read",
     "web_search": "external",
     "http_request": "external",
-    "file_read": "danger",
+    "file_read": "read",
     "call_agent": "danger",
 }
 
@@ -38,6 +38,14 @@ NATIVE_EXTRA_TOOLS = [
      "parameters": {"type": "object", "properties": {},
                     "additionalProperties": False},
      "risk": "read"},
+    {"name": "office_write",
+     "description": ("生成 Office 文件并登记为产物。name 以 .docx / .xlsx / .pptx "
+                     "结尾；content 为 Markdown 文本、CSV/TSV 或 JSON 数组。"),
+     "parameters": {"type": "object", "properties": {
+         "name": {"type": "string"},
+         "content": {"type": "string"}},
+         "required": ["name", "content"], "additionalProperties": False},
+     "risk": "write"},
     {"name": "ask_user",
      "description": "向用户提出一个澄清问题并等待回答；可选 options 提供候选项。",
      "parameters": {"type": "object", "properties": {
@@ -182,6 +190,20 @@ def names():
 
 def workspace(session_id):
     root = os.path.abspath(os.path.join(WORKSPACE_DIR, session_id or "anon"))
+    try:
+        from .. import db
+        from ..platform import services
+        row = db.one("SELECT meta FROM harness_sessions WHERE id=?",
+                     (session_id,))
+        meta = services.jload(row.get("meta"), {}) if row else {}
+        selected = str(meta.get("workspace") or "").strip()
+        if selected:
+            candidate = os.path.abspath(
+                os.path.join(WORKSPACE_DIR, selected))
+            if candidate.startswith(os.path.abspath(WORKSPACE_DIR) + os.sep):
+                root = candidate
+    except Exception:
+        pass
     os.makedirs(root, exist_ok=True)
     return root
 
@@ -217,6 +239,161 @@ def _spill(session_id, name, text, kind="text"):
     row = events.add_artifact(session_id, safe, kind, path,
                               len(text.encode("utf-8")))
     return row
+
+
+OFFICE_KINDS = {".docx": "docx", ".xlsx": "xlsx", ".pptx": "pptx"}
+
+
+def _md_clean(text):
+    import re
+    text = re.sub(r"\*\*(.+?)\*\*", r"\1", text or "")
+    text = re.sub(r"`(.+?)`", r"\1", text)
+    text = re.sub(r"\[([^\]]+)\]\([^)]+\)", r"\1", text)
+    return text.strip()
+
+
+def _write_docx(path, content):
+    from docx import Document
+    doc = Document()
+    lines = (content or "").splitlines()
+    index = 0
+    while index < len(lines):
+        raw = lines[index]
+        line = raw.strip()
+        index += 1
+        if not line:
+            doc.add_paragraph("")
+            continue
+        if line.startswith("|"):
+            rows = []
+            while index <= len(lines):
+                candidate = (lines[index - 1] if index - 1 < len(lines)
+                             else "").strip()
+                if not candidate.startswith("|"):
+                    break
+                cells = [c.strip() for c in candidate.strip("|").split("|")]
+                if not all(set(c) <= set("-: ") for c in cells):
+                    rows.append([_md_clean(c) for c in cells])
+                index += 1
+            if rows:
+                table = doc.add_table(rows=len(rows), cols=len(rows[0]))
+                table.style = "Table Grid"
+                for r, values in enumerate(rows):
+                    for c, value in enumerate(values[:len(rows[0])]):
+                        table.cell(r, c).text = value
+            continue
+        if line.startswith("#"):
+            level = min(3, len(line) - len(line.lstrip("#")))
+            doc.add_heading(_md_clean(line[level:]), level=level)
+        elif line.startswith(("- ", "* ")):
+            doc.add_paragraph(_md_clean(line[2:]), style="List Bullet")
+        elif line[:1].isdigit() and ("." in line[:4] or ")" in line[:4]):
+            body = line.split(" ", 1)[1] if " " in line else line
+            doc.add_paragraph(_md_clean(body), style="List Number")
+        elif line.startswith(">"):
+            doc.add_paragraph(_md_clean(line[1:]))
+        else:
+            doc.add_paragraph(_md_clean(line))
+    doc.save(path)
+
+
+def _write_xlsx(path, content):
+    from openpyxl import Workbook
+    from openpyxl.utils import get_column_letter
+    import csv
+    import io
+    import json
+    wb = Workbook()
+    ws = wb.active
+    ws.title = "数据"
+    text = (content or "").strip()
+    rows = []
+    if text.startswith("[") or text.startswith("{"):
+        try:
+            data = json.loads(text)
+            if isinstance(data, dict):
+                data = [data]
+            if isinstance(data, list) and data and isinstance(data[0], dict):
+                headers = []
+                for item in data:
+                    for key in item:
+                        if key not in headers:
+                            headers.append(key)
+                rows = [headers] + [[item.get(h, "") for h in headers]
+                                    for item in data]
+        except Exception:
+            rows = []
+    if not rows:
+        delim = "\t" if "\t" in text else ("," if "," in text else None)
+        parsed = list(csv.reader(io.StringIO(text),
+                                 delimiter=delim or " ")) if text else []
+        rows = [[_md_clean(c) for c in row if c != ""] for row in parsed]
+    for row in rows:
+        ws.append(row)
+    for idx in range(1, (max((len(r) for r in rows), default=1) + 1)):
+        ws.column_dimensions[get_column_letter(idx)].width = 18
+    wb.save(path)
+
+
+def _write_pptx(path, content):
+    from pptx import Presentation
+    from pptx.util import Pt
+    prs = Presentation()
+    text = content or ""
+    if "\n---" in text:
+        blocks = [b.strip() for b in text.split("\n---") if b.strip()]
+    else:
+        blocks = []
+        current = []
+        for line in text.splitlines():
+            if line.startswith("# ") and current:
+                blocks.append("\n".join(current))
+                current = [line]
+            else:
+                current.append(line)
+        if current:
+            blocks.append("\n".join(current))
+    for block in blocks[:20]:
+        lines = [ln.rstrip() for ln in block.splitlines() if ln.strip()]
+        if not lines:
+            continue
+        title = _md_clean(lines[0].lstrip("#").strip()) or "幻灯片"
+        slide = prs.slides.add_slide(prs.slide_layouts[1])
+        slide.shapes.title.text = title
+        body = slide.placeholders[1].text_frame
+        body.clear()
+        first = True
+        for line in lines[1:]:
+            clean = _md_clean(line.lstrip("-* ").strip())
+            if not clean:
+                continue
+            paragraph = body.paragraphs[0] if first else body.add_paragraph()
+            first = False
+            paragraph.text = clean
+            paragraph.font.size = Pt(18)
+    prs.save(path)
+
+
+def _office_write(session_id, args):
+    name = str(args.get("name") or "").strip()
+    ext = os.path.splitext(name)[1].lower()
+    if ext not in OFFICE_KINDS:
+        return {"error": "只支持 .docx / .xlsx / .pptx"}
+    path = _safe_path(session_id, name)
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    content = str(args.get("content") or "")
+    if ext == ".docx":
+        _write_docx(path, content)
+    elif ext == ".xlsx":
+        _write_xlsx(path, content)
+    else:
+        _write_pptx(path, content)
+    row = events.add_artifact(session_id, os.path.basename(name),
+                              OFFICE_KINDS[ext], path, os.path.getsize(path))
+    events.add_file_revision(session_id, name, "generate", "", content)
+    return {"name": row["name"], "kind": row["kind"],
+            "artifact_id": row["id"], "path": name,
+            "bytes": row["bytes"]}
 
 
 def execute(session_id, name, args, ctx=None):
@@ -255,6 +432,14 @@ def execute(session_id, name, args, ctx=None):
         return llm_client.health(), None
     if name == "ask_user":
         return {"error": "ask_user 需要在运行循环中执行"}, None
+    if name == "office_write":
+        try:
+            result = _office_write(session_id, args)
+        except Exception as exc:
+            return {"error": f"{type(exc).__name__}: {exc}"}, None
+        artifact = (events.get_artifact(result["artifact_id"])
+                    if result.get("artifact_id") else None)
+        return result, artifact
     if name == "agents_list":
         return {"items": db.q(
             "SELECT id,name,description FROM pf_agents "
@@ -300,8 +485,18 @@ def execute(session_id, name, args, ctx=None):
             return {"error": str(exc)}, None
         os.makedirs(os.path.dirname(path), exist_ok=True)
         content = str(args.get("content") or "")
+        before = ""
+        if os.path.isfile(path):
+            try:
+                with open(path, "r", encoding="utf-8",
+                          errors="replace") as fh:
+                    before = fh.read()
+            except OSError:
+                before = ""
         with open(path, "w", encoding="utf-8") as fh:
             fh.write(content)
+        events.add_file_revision(session_id, str(args.get("path") or ""),
+                                 "write", before, content)
         return {"path": args.get("path"), "chars": len(content)}, None
     if name == "file_edit":
         try:
@@ -316,6 +511,8 @@ def execute(session_id, name, args, ctx=None):
         updated = text.replace(old, str(args.get("new") or ""), 1)
         with open(path, "w", encoding="utf-8") as fh:
             fh.write(updated)
+        events.add_file_revision(session_id, str(args.get("path") or ""),
+                                 "edit", text, updated)
         return {"path": args.get("path"), "changed": True}, None
     if name == "glob":
         root = workspace(session_id)
@@ -354,6 +551,15 @@ def execute(session_id, name, args, ctx=None):
                      content, args.get("kind") or "text")
         return {"artifact_id": row["id"], "name": row["name"],
                 "chars": len(content)}, row
+    if name == "file_read":
+        try:
+            path = _safe_path(session_id, args.get("path"))
+            if os.path.isfile(path):
+                with open(path, "r", encoding="utf-8",
+                          errors="replace") as fh:
+                    return {"content": fh.read(MAX_INLINE_OUTPUT)}, None
+        except (ValueError, OSError):
+            pass
     if name == "excel_ask":
         from ..platform import excel as pf_excel, files as pf_files
         file_id = str(args.get("file_id") or "")

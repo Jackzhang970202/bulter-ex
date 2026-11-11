@@ -8,7 +8,6 @@ _harness = None
 class Harness:
     def __init__(self):
         events.init()
-        events.recover_running()
 
     def create(self, **kwargs):
         return hsession.create(**kwargs)

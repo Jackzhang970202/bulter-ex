@@ -20,6 +20,10 @@ English | [简体中文](README.zh-CN.md)
 |---|---|
 | ![Q&A](docs/images/chat.png) | ![Experience center](docs/images/experience.png) |
 
+| Digital employee workbench |
+|---|
+| ![Task center](docs/images/tasks.png) |
+
 ## Features
 
 | Capability | Description |
@@ -36,6 +40,14 @@ English | [简体中文](README.zh-CN.md)
 | Experience evolution | Candidate extraction, three-level deduplication, human review, rules / profiles, space-level release digest, versioning, rollback, and evidence replay. |
 | Cockpit | Knowledge health, answer verdicts, ingestion trends, library health, risks, and model usage. |
 | Agent harness | Event-sourced runtime: turn → step → tool loop, per-step streaming, approvals, cancellation, replay and JSONL export. Every intermediate step is visible and auditable. |
+| Digital employee workbench | `/tasks`: three-column task workbench — task list and capability navigation on the left, task conversation and execution steps in the middle, artifacts / files / changes / preview on the right. Each task owns a Harness session and workspace. |
+| Modes, skills and automation | Ask (read-only) / Craft (execute) / Plan (plan then confirm) modes; installed skills with automatic matching; cron or one-off triggers, inbound webhooks and application-internal / WeCom / Slack connectors. |
+| Office deliverables | `office_write` produces Word, Excel and PowerPoint files; binary artifacts are previewed as extracted text and downloadable. |
+| Projects and collaboration | Projects group tasks with owner/editor/viewer roles, member management, a project activity feed and member-scoped task access. |
+| Remote assistant | WeCom / QQ / generic IM webhook channels can list, inspect, continue, accept, retry and create tasks remotely, with optional HMAC signatures. |
+| Document-source connectors | Tencent Docs / ima / Lexiang connectors take a gateway URL and either an access token or OAuth2 client credentials, then sync account documents into a shared workspace. |
+| Workspaces and diffs | Choose or create a server workspace, or import a local folder into it; file revisions produce line-level red/green diffs. |
+| Desktop and mobile | `python run_desktop.py` opens a Chrome/Edge app window; a Tauri 2 shell and PWA manifest + service worker provide installable desktop/mobile access. |
 
 
 ## Agent platform (0.3.0)
@@ -204,6 +216,17 @@ PDF parsing uses **pdfplumber + pypdfium2** by default (permissive licenses). If
 | POST | `/api/harness/sessions/{id}/fork` | Branch the session history |
 | POST | `/api/harness/approvals/{id}` | Approve or reject a tool call |
 | POST | `/api/harness/questions/{id}` | Answer an `ask_user` question |
+| GET/POST | `/api/orchestrator/tickets` | Task board and create task |
+| POST | `/api/orchestrator/tickets/{id}/{action}` | accept / retry / stop / reply |
+| GET/POST | `/api/orchestrator/triggers` | Recurring automation |
+| POST | `/api/orchestrator/hooks/{token}` | Inbound webhook trigger |
+| GET/POST | `/api/orchestrator/connectors` | Outbound connectors and document sources |
+| POST | `/api/orchestrator/connectors/{id}/sync` | Sync Tencent Docs / ima / Lexiang documents |
+| GET/POST | `/api/orchestrator/projects` | Projects, members, roles and activity |
+| GET/POST | `/api/orchestrator/remote/channels` | Remote assistant channels |
+| POST | `/api/orchestrator/remote/hooks/{token}` | Inbound IM webhook |
+| GET | `/api/harness/sessions/{id}/changes` | Line-level file diffs |
+| GET/POST | `/api/harness/workspaces` | Workspace selection and import |
 | GET/POST | `/api/platform/agents` | Agent CRUD, publish, versions, run (SSE) |
 | GET | `/api/platform/skills/catalog` | Search the 1,137-skill open catalog |
 | POST | `/api/platform/skills/install` | Install a catalog skill |

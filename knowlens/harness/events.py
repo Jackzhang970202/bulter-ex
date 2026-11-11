@@ -50,6 +50,10 @@ CREATE TABLE IF NOT EXISTS harness_approvals(
   turn INTEGER DEFAULT 0, tool TEXT NOT NULL, args JSON DEFAULT '{}',
   risk TEXT DEFAULT 'write', status TEXT DEFAULT 'pending',
   decided_by TEXT DEFAULT '', created_at TEXT, decided_at TEXT);
+CREATE TABLE IF NOT EXISTS harness_file_revisions(
+  id TEXT PRIMARY KEY, session_id TEXT NOT NULL, path TEXT NOT NULL,
+  action TEXT DEFAULT 'write', before TEXT DEFAULT '', after TEXT DEFAULT '',
+  created_at TEXT);
 CREATE TABLE IF NOT EXISTS harness_questions(
   id TEXT PRIMARY KEY, session_id TEXT NOT NULL, step INTEGER DEFAULT 0,
   turn INTEGER DEFAULT 0, question TEXT DEFAULT '', options JSON DEFAULT '[]',
@@ -150,6 +154,48 @@ def get_approval(approval_id):
     return row
 
 
+def add_file_revision(session_id, path, action, before, after):
+    revision_id = services.uid("rv_")
+    db.x("INSERT INTO harness_file_revisions(id,session_id,path,action,"
+         "before,after,created_at) VALUES(?,?,?,?,?,?,?)",
+         (revision_id, session_id, path or "", action or "write",
+          before or "", after or "", services.now()))
+    return revision_id
+
+
+def list_file_revisions(session_id, limit=200):
+    return db.q("SELECT * FROM harness_file_revisions WHERE session_id=? "
+                "ORDER BY created_at DESC LIMIT ?",
+                (session_id, max(1, min(int(limit), 500))))
+
+
+def change_list(session_id, limit=100):
+    """Line-level diffs from recorded file revisions."""
+    import difflib
+    out = []
+    for row in list_file_revisions(session_id, limit):
+        before = (row.get("before") or "").splitlines()
+        after = (row.get("after") or "").splitlines()
+        lines = list(difflib.unified_diff(
+            before, after, fromfile=row["path"], tofile=row["path"],
+            lineterm="", n=2))
+        diff = []
+        for line in lines[:2000]:
+            if line.startswith(("+++", "---", "@@")):
+                kind = "meta"
+            elif line.startswith("+"):
+                kind = "add"
+            elif line.startswith("-"):
+                kind = "del"
+            else:
+                kind = "ctx"
+            diff.append({"type": kind, "text": line})
+        out.append({"id": row["id"], "path": row["path"],
+                    "action": row["action"], "created_at": row["created_at"],
+                    "diff": diff})
+    return out
+
+
 def create_question(session_id, question, options=None, turn=0, step=0):
     question_id = services.uid("q_")
     db.x("INSERT INTO harness_questions(id,session_id,step,turn,question,"
@@ -189,6 +235,14 @@ def add_artifact(session_id, name, kind, path, size):
 def get_artifact(artifact_id):
     return db.one("SELECT * FROM harness_artifacts WHERE id=?",
                   (artifact_id,))
+
+
+def list_all_artifacts(limit=200):
+    rows = db.q("SELECT a.*, s.title AS session_title, s.user_id "
+                "FROM harness_artifacts a LEFT JOIN harness_sessions s "
+                "ON s.id=a.session_id ORDER BY a.created_at DESC LIMIT ?",
+                (max(1, min(int(limit), 500)),))
+    return rows
 
 
 def list_artifacts(session_id):

@@ -501,9 +501,16 @@
     return card;
   }
 
+  const BINARY_KINDS = new Set(["docx", "xlsx", "pptx", "pdf",
+    "png", "jpg", "jpeg", "webp", "zip"]);
+
   async function openArtifact(id) {
     try {
       const row = await api(API + "/artifacts/" + id);
+      if (BINARY_KINDS.has(String(row.kind || "").toLowerCase())) {
+        window.open(API + "/artifacts/" + id + "/download", "_blank");
+        return;
+      }
       $("#modal-title").textContent = row.name || "产物";
       $("#modal-body").textContent = row.content || "";
       $("#modal").classList.remove("hidden");
@@ -849,7 +856,9 @@
     });
     await loadSpaces();
     await loadSessions();
-    if (state.sessions.length) await selectSession(state.sessions[0].id);
+    const wanted = new URLSearchParams(location.search).get("session");
+    if (wanted) await selectSession(wanted);
+    else if (state.sessions.length) await selectSession(state.sessions[0].id);
   }
 
   document.addEventListener("DOMContentLoaded", init);
