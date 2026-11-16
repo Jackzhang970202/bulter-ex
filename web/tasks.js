@@ -2662,7 +2662,7 @@ function openWorkspacePop() {
   }
 
   /* ── pages ── */
-  const PAGES = ["tasks", "delivery", "projects", "remote", "skills",
+  const PAGES = ["tasks", "delivery", "projects", "history", "remote", "skills",
     "library", "connectors", "automation", "files", "localfiles",
     "explore", "coding", "settings"];
 
@@ -2760,6 +2760,7 @@ function openWorkspacePop() {
     const box = $("#page");
     if (page === "delivery") return renderDeliveryPage(box);
     if (page === "projects") return renderProjectsPage(box);
+    if (page === "history") return renderHistoryPage(box);
     if (page === "remote") return renderRemotePage(box);
     if (page === "skills") return renderSkillsPage(box);
     if (page === "library") return renderLibraryPage(box);
@@ -2770,6 +2771,98 @@ function openWorkspacePop() {
     if (page === "coding") return renderCodingPage(box);
     if (page === "settings") return renderSettingsPage(box);
     if (page === "explore") return renderExplorePage(box);
+  }
+
+  async function renderHistoryPage(box) {
+    const head = pageHead("历史记录",
+      "所有任务与运行结果，按最近更新排序；点击任意一条回到任务详情。");
+    const controls = el("div", "row");
+    const search = el("input");
+    search.placeholder = "搜索标题或目标";
+    search.style.cssText =
+      "border:1px solid var(--line);border-radius:999px;padding:5px 11px;" +
+      "font-size:11.5px;min-width:190px";
+    const status = el("select");
+    status.style.cssText =
+      "border:1px solid var(--line);border-radius:999px;padding:5px 9px;" +
+      "font-size:11.5px";
+    [["", "全部状态"], ["done", "已完成"], ["failed", "失败"],
+     ["working", "进行中"], ["waiting", "等待你"], ["review", "待验收"],
+     ["queued", "排队中"], ["cancelled", "已停止"]].forEach(([value, label]) => {
+      const option = el("option", "", label);
+      option.value = value;
+      status.appendChild(option);
+    });
+    const refresh = el("button", "btn sm", "刷新");
+    const harness = el("a", "btn sm", "运行明细");
+    harness.href = "/harness";
+    harness.target = "_blank";
+    harness.rel = "noopener";
+    controls.appendChild(search);
+    controls.appendChild(status);
+    controls.appendChild(refresh);
+    controls.appendChild(harness);
+    head.appendChild(controls);
+    box.appendChild(head);
+
+    const card = el("div", "pg-card history-card");
+    card.style.marginTop = "12px";
+    const list = el("div", "skill-picker");
+    card.appendChild(list);
+    box.appendChild(card);
+
+    let items = [];
+    function draw() {
+      list.innerHTML = "";
+      const query = search.value.trim().toLowerCase();
+      const rows = query
+        ? items.filter((t) => ((t.title || "") + " " + (t.goal || ""))
+          .toLowerCase().includes(query))
+        : items;
+      if (!rows.length) {
+        const empty = el("div", "pg-empty",
+          query || status.value ? "没有匹配的历史记录"
+            : "还没有历史记录，先新建一个任务吧");
+        list.appendChild(empty);
+        return;
+      }
+      rows.forEach((ticket) => {
+        const row = el("div", "perm-row history-row");
+        const info = el("div");
+        info.appendChild(el("div", "nm",
+          ticket.title || ticket.goal || ticket.id));
+        info.appendChild(el("div", "uid",
+          statusLabel(ticket.status) + " · " +
+          (ticket.updated_at || ticket.created_at || "")));
+        row.appendChild(info);
+        row.appendChild(el("span", "badge",
+          relativeTime(ticket.updated_at || ticket.created_at)));
+        row.onclick = () => {
+          switchPage("tasks");
+          openTicket(ticket.id);
+        };
+        list.appendChild(row);
+      });
+    }
+
+    async function load() {
+      list.innerHTML = '<div class="muted">加载中…</div>';
+      try {
+        const params = new URLSearchParams({ limit: "200" });
+        if (status.value) params.set("status", status.value);
+        const out = await api("/api/orchestrator/tickets?" + params.toString());
+        items = out.items || [];
+        draw();
+      } catch (err) {
+        list.innerHTML = "";
+        list.appendChild(el("div", "muted", "加载失败：" + err.message));
+      }
+    }
+
+    search.oninput = draw;
+    status.onchange = load;
+    refresh.onclick = load;
+    await load();
   }
 
   async function renderRemotePage(box) {
