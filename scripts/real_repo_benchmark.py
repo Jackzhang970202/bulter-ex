@@ -234,13 +234,20 @@ def _run_task(task, template):
         attempts = []
         fixed = False
         last_tail = baseline["tail"]
-        for attempt in range(1, 4):
+        try:
+            with open(os.path.join(workspace, task["test"]), "r",
+                      encoding="utf-8", errors="replace") as fh:
+                test_source = fh.read()[-1800:]
+        except OSError:
+            test_source = ""
+        for attempt in range(1, 3):
             goal = (("授权目录 grant_id=%s。本次任务只修 %s：该文件被注入了一个"
-                     "小缺陷，%s 因此失败。请只阅读该文件和对应测试，"
-                     "只修改 %s，不要修改测试或其他文件。最近一次失败输出："
+                     "小缺陷，%s 因此失败。请只阅读该文件，只修改 %s，"
+                     "不要修改测试或其他文件。测试文件摘录（只读）："
+                     + chr(10) + "%s" + chr(10) + "最近一次失败输出："
                      + chr(10) + "%s")
                     % (grant, task["file"], task["test"], task["file"],
-                       last_tail[-1200:]))
+                       test_source, last_tail[-800:]))
             session = hsession.create(kind="realrepo", user_id="u_admin",
                                       title="%s-%d" % (task["name"], attempt),
                                       profile="worker")
@@ -249,7 +256,11 @@ def _run_task(task, template):
             try:
                 for event in harness_loop.run(
                         session["id"], goal, approval_mode="auto",
-                        max_steps=6, tool_names=tools):
+                        max_steps=6, tool_names=tools, temperature=0.0,
+                        system=(
+                            "你是修复缺陷的工程师。只允许修改用户指定的文件，"
+                            "不要修改测试。先读文件，再用 local_write 写回完整文件。"
+                            "不要输出长篇推理，不要浏览无关文件；修好后立即结束。")):
                     if event.get("type") == "done":
                         state = "done"
                     elif event.get("type") == "error":

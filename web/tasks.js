@@ -5418,6 +5418,29 @@ function openWorkspacePop() {
     });
     box.appendChild(updateCard);
 
+    const diagCard = el("div", "pg-card");
+    diagCard.style.marginTop = "14px";
+    diagCard.appendChild(el("b", "", "诊断包"));
+    diagCard.appendChild(el("p", "",
+      "仅包含版本、状态计数与桌面日志，不含密钥或文档原文；可下载或上传给支持团队。"));
+    const diagRow = el("div", "row");
+    const diagExport = el("button", "btn sm", "导出诊断包");
+    diagExport.onclick = () => {
+      window.location.href = "/api/observability/diagnostics/export";
+    };
+    const diagUpload = el("button", "btn sm", "上传诊断包");
+    diagUpload.onclick = () => busy(diagUpload, async () => {
+      try {
+        const out = await api("/api/observability/diagnostics/upload",
+          { method: "POST" });
+        toast("诊断包已上传（HTTP " + out.status + "）", "ok");
+      } catch (err) { toast("上传失败：" + err.message, "err"); }
+    });
+    diagRow.appendChild(diagExport);
+    diagRow.appendChild(diagUpload);
+    diagCard.appendChild(diagRow);
+    box.appendChild(diagCard);
+
     const danger = el("div", "pg-card");
     danger.style.marginTop = "14px";
     danger.appendChild(el("b", "", "会话"));
