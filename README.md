@@ -47,7 +47,7 @@ English | [简体中文](README.zh-CN.md)
 | Remote assistant | WeCom / QQ / generic IM webhook channels can list, inspect, continue, accept, retry and create tasks remotely, with optional HMAC signatures. |
 | Document-source connectors | Tencent Docs / ima / Lexiang connectors take a gateway URL and either an access token or OAuth2 client credentials, then sync account documents into a shared workspace. |
 | Workspaces and diffs | Choose or create a server workspace, or import a local folder into it; file revisions produce line-level red/green diffs. |
-| Desktop and mobile | `python run_desktop.py` opens a Chrome/Edge app window; a Tauri 2 shell and PWA manifest + service worker provide installable desktop/mobile access. |
+| Desktop and mobile | `python run_desktop.py` opens a native pywebview window with an embedded server; `dist/KnowLens/KnowLens.exe` is the PyInstaller build; a Tauri 2 shell and PWA manifest/service worker are also included. |
 
 
 ## Agent platform (0.3.0)
@@ -186,9 +186,46 @@ PDF parsing uses **pdfplumber + pypdfium2** by default (permissive licenses). If
 - Tool risk levels (`read / write / external / danger`), high-risk approval, and large outputs spilled to artifacts.
 - `/api/harness/*` provides session CRUD, SSE run streaming, event replay, approvals, cancellation and export. The run console lives at `/harness`.
 
+## Local files, Office and desktop
+
+- The `/tasks` **Local files** page grants access to a local folder, with browsing, filename/content search, text editing, versions and a recycle bin.
+- Office documents are opened, edited and saved through Windows Office COM, preserving styles and formatting; docx / xlsx / pptx and PDF export are supported.
+- Agent tools: `local_grants / local_list / local_read / local_write / office_open / office_edit / office_commit`.
+- Desktop:
+
+```bash
+pip install -r requirements.txt -r requirements-desktop.txt
+python run_desktop.py            # native pywebview window with an embedded server
+python run_desktop.py --browser  # Chrome/Edge app window
+python scripts/build_desktop.py  # PyInstaller, output dist/KnowLens/KnowLens.exe
+makensis installer/knowlens.nsi  # per-user installer, dist/KnowLens-Setup-0.3.0.exe
+```
+
+- The window shows a splash immediately, swaps in the workbench when the embedded server answers, hides to the tray on close, focuses the existing window on a second launch, and handles `knowlens://` deep links. Signing and signed update manifests are documented in `docs/release.md`.
+
+- Ship either the NSIS installer or the portable zip (`dist/KnowLens-Portable-0.3.0.zip`); both contain the same app. The installer registers an uninstaller and Start-menu/desktop shortcuts under `%LOCALAPPDATA%\Programs\KnowLens`.
+- Signing: set `KNOWLENS_CERT_THUMBPRINT` and run `powershell -File scripts/sign_windows.ps1` (signtool + timestamp). Builds produced here are unsigned because no certificate is installed.
+- Measured on Windows 11: cold start 3.4–4.1 s, idle ~110 MB, install dir 255 MB, installer 96.6 MB.
+- Update check: set `KNOWLENS_UPDATE_URL` to a manifest `{version,url,sha256,signature}` and `KNOWLENS_UPDATE_PUBKEY` to the base64 Ed25519 public key; `GET /api/desktop/update/check` verifies the signature before offering a download.
+- Support bundle: `GET /api/observability/diagnostics/export` returns a zip with version, counters and the desktop log only (no keys or document text).
+
+- First run on desktop asks to initialise a local administrator. The web login page is `/login`; the settings page manages the password and API keys.
+- Local file APIs live under `/api/localfiles/*` and Office APIs under `/api/office/*`; every path is confined to a granted folder. Changesets can be committed in full or by index (`{"ops": [0, 2]}` → status `partial`), tracked Word revisions can be accepted/rejected, and files with macros, external links or zip-bomb ratios are rejected.
+- Templates: import `.docx` via `/api/office/templates`, then render with `{{placeholder}}` values; PDF merge/split/rotate/delete/OCR live under `/api/pdf/*`.
+- Backups: `POST /api/ops/backup` stores a consistent SQLite snapshot with a SHA-256 manifest; restore offline with `python -m knowlens.ops.backup restore <zip>` (keeps `kb.db.pre-restore`).
+- PostgreSQL identity store (optional): set `KNOWLENS_PG_HOST/KNOWLENS_PG_PORT/KNOWLENS_PG_DB/KNOWLENS_PG_USER/KNOWLENS_PG_PASSWORD/KNOWLENS_PG_SCHEMA`; users, tenants, memberships and sessions are mirrored to PG, session validation can fall back to PG on another node, and `/readyz` reports `postgres`. Local grants carry `tenant_id`, so folder access is isolated per tenant.
+- Delivery SOP (LoopForge-inspired): the **交付** page starts a flow with agent/script/approval/deliver stages, shows the stage timeline, artifacts and a decision bar (通过 / 补充重跑 / 退回上游); runs are stored in `pf_runs`/`pf_run_steps` and packaged as `delivery.zip`. Two templates are seeded: code fix and document delivery.
+- HA: PG advisory-lock leader election, snapshot push on the leader, read replicas that restore snapshots and forward writes to `KNOWLENS_HA_LEADER_URL`; `/api/ops/ha/*` exposes status/promote/demote/restore. This is active-passive, not multi-writer.
+- Model gateway: `/api/gateway/providers|models|usage` with OpenAI/Anthropic-compatible providers, tenant credentials and cost tracking; the model menu uses it.
+- Terminal page: allow-listed test/build commands and Git inside a granted folder; no shell metacharacters or dependency installs, and agent calls require approval. Metrics: `/api/observability/metrics`; per-task traces: `/api/observability/traces/{session_id}` (events, tools, approvals, model usage).
+
 ## Data and security
 
 - No telemetry by default; data stays in the local data directory.
+- TOTP MFA is available from Settings; login accepts a 6-digit code once enabled.
+- Outbound DLP is opt-in: `KNOWLENS_DLP=on` (with `KNOWLENS_DLP_MODE=redact|block`) masks ID cards, phone numbers and bank cards before external model calls. Daily token budgets are set per tenant in Settings or via `/api/gateway/budget`.
+- `python scripts/build_sbom.py` writes a CycloneDX SBOM to `dist/`.
+- Skills are the extension point: install from the catalog, create in-app, import a GitHub `SKILL.md`, or upload a zip package from the Skills page. Prompt skills are auto-matched into the task prompt; http/mcp/script skills run through the approval-gated `skill_run` tool, and `mcp_stdio` skills launch a local MCP server over JSON-RPC (allow-listed interpreter, no shell). See [docs/skills.zh-CN.md](docs/skills.zh-CN.md) for the package format and the four kinds.
 - Uploaded content and questions are sent to the model endpoint you configure. Follow your organization's data-compliance rules.
 - Keys are read only from environment variables / `.env` and never committed.
 - Backup: stop the service and copy the entire data directory.

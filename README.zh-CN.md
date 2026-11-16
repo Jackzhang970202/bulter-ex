@@ -47,7 +47,7 @@
 | 远程助理 | 企微 / QQ / 通用 IM Webhook 通道，可远程列任务、查看、继续、接受、重试和直接下任务，支持 HMAC 签名 |
 | 文档源连接器 | 腾讯文档 / ima / 乐享：配置网关地址与 access token，或 OAuth2 client credentials 自动换取 token，把账号文档同步到共享工作区 |
 | 工作区与差异 | 选择/新建服务端工作区，或从本机导入文件夹；文件修订生成行级红绿 diff |
-| 桌面与移动 | `python run_desktop.py` 打开 Chrome/Edge 应用窗口；Tauri 2 壳 + PWA manifest/service worker，可安装到桌面/手机 |
+| 桌面与移动 | `python run_desktop.py` 使用 pywebview 原生窗口并内嵌服务；`dist/KnowLens/KnowLens.exe` 是 PyInstaller 打包版；同时保留 Tauri 2 壳 + PWA manifest/service worker |
 
 
 ## 智能体平台（0.3.0）
@@ -183,6 +183,29 @@ PDF 默认使用 **pdfplumber + pypdfium2**（宽松许可）；如自行安装 
 - turn → step → 流式模型 → 工具流水线，支持审批、取消、重试与确定性上下文压缩。
 - 工具风险分级（`read / write / external / danger`），高风险需审批，大输出落 artifact。
 - `/api/harness/*` 提供会话、SSE 运行、事件回放、审批、取消与导出；运行控制台位于 `/harness`。
+
+## 本地文件、Office 与桌面客户端
+
+- `/tasks` 的「本地文件」页可授权本机目录，支持浏览、文件名/内容搜索、文本编辑、版本与回收站。
+- Office 文档通过 Windows Office COM 直接打开/修改/保存，保留样式与加粗等格式；支持 docx / xlsx / pptx 与 PDF 导出。
+- 数字员工工具：`local_grants / local_list / local_read / local_write / office_open / office_edit / office_commit`。
+- 桌面启动：
+
+```bash
+pip install -r requirements.txt -r requirements-desktop.txt
+python run_desktop.py            # pywebview 原生窗口，内嵌服务
+python run_desktop.py --browser  # Chrome/Edge 应用窗口
+python scripts/build_desktop.py  # PyInstaller，产物 dist/KnowLens/KnowLens.exe
+```
+
+- 窗口先显示启动画面，服务就绪后自动进入工作台；关窗收到托盘，托盘菜单可退出；重复启动会聚焦已有窗口。
+- 安装版注册 `knowlens://tasks/42` 深链接；代码签名、更新清单与发布检查见 `docs/release.md`。
+
+- 首次使用桌面版会要求初始化本机管理员；Web 端登录页为 `/login`，设置页可改密、创建/撤销 API Key。
+- 本地文件 API 位于 `/api/localfiles/*`，Office API 位于 `/api/office/*`；所有路径限于已授权目录。
+- 共享/服务器部署请设置 `KNOWLENS_AUTH_MODE=enforced`，并在首次启动完成管理员初始化；桌面版默认强制初始化。
+- 模型网关：`/api/gateway/providers|models|usage`，支持 OpenAI/Anthropic 兼容提供商、租户凭证与成本统计。模型菜单已接入网关。
+- 终端页：在授权目录内运行测试/构建命令与 Git；不支持 shell 元字符与依赖安装，Agent 调用默认需要审批。指标：`/api/observability/metrics`。
 
 ## 数据与安全
 

@@ -14,10 +14,13 @@ __pycache__/
 /data/
 /_archive/
 /dist/
+/build/
 /release/
+/KnowLens.spec
 *.log
 *.bak
 *.tmp
+/tmp_*.png
 
 # Tests and temporary directories
 /_probe/
