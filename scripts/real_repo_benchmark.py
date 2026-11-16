@@ -24,6 +24,9 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 
 os.environ.setdefault("KNOWLENS_HOME", tempfile.mkdtemp(prefix="kl-realrepo-"))
+# The benchmark is unattended; a tenant daily budget inherited from the host
+# environment would starve later tasks with BUDGET_EXCEEDED.
+os.environ["KNOWLENS_DAILY_TOKENS"] = "0"
 
 TASKS = [
     {"name": "dlp-id-regex", "file": "knowlens/security/dlp.py",
@@ -193,9 +196,16 @@ def _workspace(template, task):
 def _run_tests(workspace, task):
     command = [sys.executable, "-m", "pytest", task["test"], "-q",
                "-k", task["selector"]]
+    # Tests must not share the harness database: a failing test can leave
+    # state behind (e.g. a token budget) that would starve later agent runs.
+    test_home = tempfile.mkdtemp(prefix="kl-realrepo-test-")
     started = time.time()
-    proc = subprocess.run(command, cwd=workspace, capture_output=True,
-                          text=True, timeout=600)
+    try:
+        proc = subprocess.run(command, cwd=workspace, capture_output=True,
+                              text=True, timeout=600,
+                              env=dict(os.environ, KNOWLENS_HOME=test_home))
+    finally:
+        shutil.rmtree(test_home, ignore_errors=True)
     return {"exit_code": proc.returncode, "ms": int(
         (time.time() - started) * 1000),
         "tail": (proc.stdout or "")[-600:]}
