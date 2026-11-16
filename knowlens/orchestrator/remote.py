@@ -17,13 +17,14 @@ def _decode(row):
 
 
 def create_channel(name, kind="generic", reply_url="", secret="",
-                   owner_id="u_admin", enabled=True):
+                   owner_id="u_admin", enabled=True, tenant_id="t_default"):
     channel_id = services.uid("rc_")
     db.x("INSERT INTO orch_remote_channels(id,name,kind,owner_id,token,"
-         "reply_url,secret,enabled,created_at) VALUES(?,?,?,?,?,?,?,?,?)",
+         "reply_url,secret,enabled,created_at,tenant_id) "
+         "VALUES(?,?,?,?,?,?,?,?,?,?)",
          (channel_id, name or kind, kind or "generic", owner_id or "u_admin",
           services.uid("rt_"), reply_url or "", secret or "",
-          1 if enabled else 0, services.now()))
+          1 if enabled else 0, services.now(), tenant_id or "t_default"))
     return get_channel(channel_id)
 
 

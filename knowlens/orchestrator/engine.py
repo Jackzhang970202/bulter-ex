@@ -51,7 +51,8 @@ def _worker_agent(ticket):
         # to the task goal instead of asking the user to choose every time.
         try:
             rows = db.q("SELECT id,name,title,description FROM pf_skills "
-                        "WHERE enabled=1")
+                        "WHERE enabled=1 AND tenant_id=?",
+                        (ticket.get("tenant_id") or "t_default",))
             scored = []
             for row in rows:
                 score = services.score_text(
@@ -81,11 +82,45 @@ def _worker_agent(ticket):
     }
 
 
+def _local_grant(ticket):
+    """Return the granted local folder bound to this ticket, if any."""
+    workspace = str(ticket.get("workspace") or "")
+    if not workspace.startswith("local:"):
+        return None
+    grant_id = workspace.split(":", 1)[1]
+    try:
+        from ..localfiles import service as local_service
+        grants = local_service.list_grants(ticket.get("user_id") or "")
+    except Exception:
+        return None
+    for grant in grants:
+        if grant.get("id") == grant_id:
+            return grant
+    return None
+
+
+def _workspace_prompt(ticket):
+    grant = _local_grant(ticket)
+    if not grant:
+        return ""
+    return ("## 工作区：本机授权文件夹\n"
+            "用户已把本机文件夹授权给本次任务，grant_id=%s，根目录=%s。\n"
+            "1. 读取和修改文件必须调用 local_list / local_read / local_write / "
+            "office_open / office_edit / office_commit，并带上这个 grant_id；"
+            "path 一律使用授权目录内的相对路径，不要猜绝对路径。\n"
+            "2. 必须基于真实文件内容回答或修改，先读后写；不要编造文件内容。\n"
+            "3. 只能操作这个授权目录内的文件，不要访问目录之外的路径。"
+            % (grant.get("id"), grant.get("root") or ""))
+
+
 def _system(ticket):
     agent = _worker_agent(ticket)
     system, _, _, _, _ = runtime.build_system(
         agent, ticket.get("user_id") or "", ticket.get("goal") or "",
         file_ids=ticket.get("file_ids") or [])
+    note = _workspace_prompt(ticket)
+    if note:
+        system += "\n\n" + note
     return system, agent
 
 
@@ -98,6 +133,10 @@ def _session(ticket):
                 hsession.set_status(session["id"], "idle")
             return session
     agent = _worker_agent(ticket)
+    workspace = str(ticket.get("workspace") or "")
+    if workspace.startswith("local:"):
+        # Local grants live outside the server workspace root.
+        workspace = ""
     return hsession.create(
         kind="worker", ref_id=ticket.get("agent_id") or "",
         user_id=ticket.get("user_id") or "",
@@ -108,13 +147,17 @@ def _session(ticket):
               "library_ids": services.as_list(agent.get("library_ids")),
               "kb_ids": services.as_list(agent.get("kb_ids")),
               "skill_ids": services.as_list(agent.get("skill_ids")),
-              "workspace": ticket.get("workspace") or ""})
+              "workspace": workspace})
 
 
 def _run_guarded(ticket_id, message=None):
+    from .. import tenantctx
+    ticket = tickets.get(ticket_id) or {}
+    token = tenantctx.set_current(ticket.get("tenant_id") or "t_default")
     try:
         run_ticket(ticket_id, message=message)
     finally:
+        tenantctx.reset(token)
         with _lock:
             _running.discard(ticket_id)
     ticket = tickets.get(ticket_id)
@@ -124,14 +167,79 @@ def _run_guarded(ticket_id, message=None):
         start_async(ticket_id, message=pending)
 
 
+_workers_started = False
+_workers_lock = threading.Lock()
+
+
+def start_workers(count=2):
+    """Start the durable queue worker pool once per process."""
+    global _workers_started
+    with _workers_lock:
+        if _workers_started:
+            return
+        _workers_started = True
+    from ..jobs import queue
+    queue.init()
+    for index in range(max(1, min(int(count or 2), 8))):
+        threading.Thread(target=_worker_loop, args=(index,), daemon=True,
+                         name=f"knowlens-worker-{index}").start()
+
+
+def _worker_loop(index):
+    from ..jobs import queue
+    worker_id = f"w{index}-{os.getpid()}"
+    while True:
+        job = queue.claim(worker_id)
+        if not job:
+            time.sleep(0.4)
+            continue
+        stop = threading.Event()
+
+        def heartbeat():
+            while not stop.wait(30):
+                try:
+                    queue.heartbeat(job["id"], worker_id)
+                except Exception:
+                    return
+
+        hb = threading.Thread(target=heartbeat, daemon=True)
+        hb.start()
+        error = ""
+        try:
+            _run_guarded(job["task_id"],
+                         (job.get("payload") or {}).get("message") or None)
+        except Exception as exc:
+            error = f"{type(exc).__name__}: {exc}"
+            try:
+                _fail(job["task_id"], error)
+            except Exception:
+                pass
+        finally:
+            stop.set()
+            try:
+                if error:
+                    queue.fail(job["id"], error, retryable=False)
+                else:
+                    queue.complete(job["id"], "done")
+            except Exception:
+                pass
+
+
 def start_async(ticket_id, message=None):
     with _lock:
         if ticket_id in _running:
             return False
         _running.add(ticket_id)
-    threading.Thread(target=_run_guarded, args=(ticket_id, message),
-                     daemon=True).start()
-    return True
+    try:
+        from ..jobs import queue
+        queue.enqueue(ticket_id, message=message or "")
+        start_workers()
+        return True
+    except Exception:
+        # Never lose a task because the local queue is unavailable.
+        threading.Thread(target=_run_guarded, args=(ticket_id, message),
+                         daemon=True).start()
+        return True
 
 
 def run_ticket(ticket_id, message=None):
@@ -286,6 +394,112 @@ def stop(ticket_id):
     return tickets.get(ticket_id)
 
 
+_SKIP_DIRS = {".git", ".hg", ".svn", "node_modules", "__pycache__", ".venv",
+              "venv", "env", "dist", "build", ".next", ".nuxt", ".idea",
+              ".vscode", "target", ".pytest_cache", ".mypy_cache"}
+
+
+_local_list_cache = {}
+_local_list_lock = threading.Lock()
+_LOCAL_LIST_TTL = 5.0
+
+
+def _local_workspace_files(grant, limit=300):
+    """Root files plus one level of subfolders, skipping dependency dirs."""
+    from ..localfiles import service as local_service
+
+    key = grant.get("id") or ""
+    now = time.time()
+    with _local_list_lock:
+        cached = _local_list_cache.get(key)
+        if cached and cached[0] > now:
+            return cached[1][:limit]
+
+    def scan(path):
+        try:
+            return local_service.list_dir(grant["id"], grant["user_id"],
+                                          path, depth=1).get("items") or []
+        except Exception:
+            return []
+
+    root_items = scan("")
+    files = [item for item in root_items if not item.get("is_dir")]
+    dirs = [item for item in root_items if item.get("is_dir")]
+    for folder in sorted(dirs, key=lambda x: x.get("name", "").lower()):
+        if len(files) >= limit:
+            break
+        if str(folder.get("name") or "").lower() in _SKIP_DIRS:
+            continue
+        for item in scan(folder.get("path") or ""):
+            if item.get("is_dir"):
+                continue
+            files.append(item)
+            if len(files) >= limit:
+                break
+    items = [{"path": item.get("path") or item.get("name") or "",
+              "bytes": item.get("bytes") or 0} for item in files]
+    with _local_list_lock:
+        _local_list_cache[key] = (now + _LOCAL_LIST_TTL, items)
+    return items[:limit]
+
+
+def _read_text(path, limit=262144):
+    try:
+        if not path or not os.path.isfile(path) or os.path.getsize(path) > limit:
+            return None
+        with open(path, "rb") as fh:
+            text = fh.read().decode("utf-8")
+        return None if "\x00" in text else text
+    except (OSError, UnicodeDecodeError):
+        return None
+
+
+def _local_changes(ticket, grant, limit=20):
+    """Line diffs for local files written during this ticket."""
+    import difflib
+
+    if not ticket.get("started_at"):
+        return []
+    try:
+        rows = db.q(
+            "SELECT * FROM local_file_versions WHERE grant_id=? AND user_id=? "
+            "AND created_at>=? ORDER BY created_at LIMIT ?",
+            (grant.get("id"), ticket.get("user_id") or "",
+             ticket.get("started_at"), limit))
+    except Exception:
+        return []
+    root = os.path.realpath(grant.get("root") or "")
+    out = []
+    for row in rows:
+        rel = row.get("path") or ""
+        full = os.path.realpath(os.path.join(root, rel))
+        if not full.startswith(root + os.sep):
+            continue
+        before = _read_text(row.get("backup_path") or "")
+        after = _read_text(full)
+        if before is None and after is None:
+            continue
+        lines = list(difflib.unified_diff(
+            (before or "").splitlines(), (after or "").splitlines(),
+            fromfile=rel, tofile=rel, lineterm="", n=2))
+        diff = []
+        for line in lines[:2000]:
+            if line.startswith(("+++", "---", "@@")):
+                kind = "meta"
+            elif line.startswith("+"):
+                kind = "add"
+            elif line.startswith("-"):
+                kind = "del"
+            else:
+                kind = "ctx"
+            diff.append({"type": kind, "text": line})
+        out.append({"id": row.get("id"), "path": rel,
+                    "action": row.get("action") or "write",
+                    "created_at": row.get("created_at") or "",
+                    "diff": diff})
+    return out
+
+
 def detail(ticket_id):
     ticket = tickets.get(ticket_id)
     if not ticket:
@@ -305,11 +519,20 @@ def detail(ticket_id):
                 except OSError:
                     size = 0
                 workspace.append({"path": path, "bytes": size})
+    workspace_info = {"kind": "server"}
+    grant = _local_grant(ticket)
+    if grant:
+        workspace = _local_workspace_files(grant)
+        workspace_info = {"kind": "local", "grant_id": grant["id"],
+                          "label": grant.get("label") or "",
+                          "root": grant.get("root") or ""}
+        changes = _local_changes(ticket, grant) + changes
     return {"ticket": ticket,
             "events": tickets.events(ticket_id),
             "harness_events": harness_events,
             "artifacts": artifacts,
             "workspace": workspace,
+            "workspace_info": workspace_info,
             "changes": changes}
 
 

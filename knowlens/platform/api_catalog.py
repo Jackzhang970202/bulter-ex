@@ -2,13 +2,14 @@
 """Agents, skills, experts and teams API."""
 import json
 
-from fastapi import APIRouter, Body, HTTPException, Request
+from fastapi import APIRouter, Body, File, HTTPException, Request, UploadFile
 from fastapi.responses import StreamingResponse
 
 import os
 
-from .. import config, db
-from . import auth, designer, llm_client, mcp_registry, runtime, services, skills
+from .. import config, db, tenantctx
+from . import (auth, designer, llm_client, mcp_registry, mcp_stdio,
+               parallel, runtime, services, skills)
 
 router = APIRouter(prefix="/api/platform", tags=["platform-catalog"])
 
@@ -449,11 +450,23 @@ def install_skill(request: Request, payload: dict = Body(default={})):
     return services.skill_public(row)
 
 
+@router.post("/skills/import-package")
+async def import_skill_package(request: Request,
+                               file: UploadFile = File(...)):
+    user = auth.require(request, "editor")
+    data = await file.read(skills.MAX_PACKAGE + 1)
+    row, error = skills.import_package(data, file.filename or "", user["id"])
+    if error:
+        raise HTTPException(400, error)
+    return services.skill_public(row)
+
+
 @router.get("/skills")
 def list_skills(request: Request, q: str = "", enabled: str = "",
                 category: str = "", limit: int = 100, offset: int = 0):
     auth.current_user(request)
-    rows = db.q("SELECT * FROM pf_skills ORDER BY created_at DESC")
+    rows = db.q("SELECT * FROM pf_skills WHERE tenant_id=? "
+                "ORDER BY created_at DESC", (tenantctx.current(),))
     if enabled in ("0", "1"):
         rows = [r for r in rows if str(r["enabled"]) == enabled]
     if category:
@@ -488,7 +501,8 @@ def import_skill(request: Request, payload: dict = Body(default={})):
 @router.patch("/skills/{skill_id}")
 def update_skill(request: Request, skill_id: str, payload: dict = Body(default={})):
     user = auth.require(request, "editor")
-    row = db.one("SELECT * FROM pf_skills WHERE id=?", (skill_id,))
+    row = db.one("SELECT * FROM pf_skills WHERE id=? AND tenant_id=?",
+               (skill_id, tenantctx.current()))
     if not row:
         raise HTTPException(404, "技能不存在")
     sets, args = [], []
@@ -509,12 +523,16 @@ def update_skill(request: Request, skill_id: str, payload: dict = Body(default={
              args)
         services.audit(user["id"], "skill.update", skill_id, ",".join(payload))
     return services.skill_public(
-        db.one("SELECT * FROM pf_skills WHERE id=?", (skill_id,)))
+        db.one("SELECT * FROM pf_skills WHERE id=? AND tenant_id=?",
+               (skill_id, tenantctx.current())))
 
 
 @router.delete("/skills/{skill_id}")
 def delete_skill(request: Request, skill_id: str):
     user = auth.require(request, "editor")
+    if not db.one("SELECT id FROM pf_skills WHERE id=? AND tenant_id=?",
+                  (skill_id, tenantctx.current())):
+        raise HTTPException(404, "技能不存在")
     if not skills.uninstall(skill_id, user["id"]):
         raise HTTPException(404, "技能不存在")
     return {"ok": True}
@@ -524,12 +542,16 @@ def delete_skill(request: Request, skill_id: str):
 @router.post("/skills/{skill_id}/disable")
 def toggle_skill(request: Request, skill_id: str):
     user = auth.require(request, "editor")
+    if not db.one("SELECT id FROM pf_skills WHERE id=? AND tenant_id=?",
+                  (skill_id, tenantctx.current())):
+        raise HTTPException(404, "技能不存在")
     enabled = 1 if request.url.path.endswith("/enable") else 0
     db.x("UPDATE pf_skills SET enabled=?,updated_at=? WHERE id=?",
          (enabled, services.now(), skill_id))
     services.audit(user["id"], "skill.enable" if enabled else "skill.disable",
                    skill_id, "")
-    row = db.one("SELECT * FROM pf_skills WHERE id=?", (skill_id,))
+    row = db.one("SELECT * FROM pf_skills WHERE id=? AND tenant_id=?",
+               (skill_id, tenantctx.current()))
     if not row:
         raise HTTPException(404, "技能不存在")
     return services.skill_public(row)
@@ -538,7 +560,8 @@ def toggle_skill(request: Request, skill_id: str):
 @router.post("/skills/{skill_id}/run")
 def run_skill(request: Request, skill_id: str, payload: dict = Body(default={})):
     user = auth.current_user(request)
-    row = db.one("SELECT * FROM pf_skills WHERE id=?", (skill_id,))
+    row = db.one("SELECT * FROM pf_skills WHERE id=? AND tenant_id=?",
+               (skill_id, tenantctx.current()))
     if not row:
         raise HTTPException(404, "技能不存在")
     if not row["enabled"]:
@@ -551,7 +574,8 @@ def run_skill(request: Request, skill_id: str, payload: dict = Body(default={}))
 @router.get("/skills/{skill_id}/file")
 def skill_file(request: Request, skill_id: str, path: str):
     auth.current_user(request)
-    row = db.one("SELECT * FROM pf_skills WHERE id=?", (skill_id,))
+    row = db.one("SELECT * FROM pf_skills WHERE id=? AND tenant_id=?",
+               (skill_id, tenantctx.current()))
     if not row or not row.get("package_dir"):
         raise HTTPException(404, "该技能没有本地文件")
     root = os.path.abspath(row["package_dir"])
@@ -616,6 +640,18 @@ def mcp_servers(request: Request, q: str = "", limit: int = 40,
         return mcp_registry.search(q, limit, cursor)
     except Exception as exc:
         raise HTTPException(502, f"MCP 注册表不可用: {exc}")
+
+
+@router.post("/mcp/stdio/tools")
+def mcp_stdio_tools(request: Request, payload: dict = Body(default={})):
+    auth.require(request, "admin")
+    try:
+        tools = mcp_stdio.list_tools(
+            payload.get("command") or "", payload.get("args") or [],
+            payload.get("env") or {}, int(payload.get("timeout") or 20))
+    except mcp_stdio.MCPError as exc:
+        raise HTTPException(400, f"{exc.code}: {exc.message}")
+    return {"tools": tools}
 
 
 @router.get("/mcp/tools")
@@ -929,10 +965,22 @@ def team_templates(request: Request):
     return {"items": TEAM_TEMPLATES, "total": len(TEAM_TEMPLATES)}
 
 
+@router.post("/agents/parallel")
+def run_agents_parallel(request: Request, payload: dict = Body(default={})):
+    user = auth.require(request, "editor")
+    try:
+        return parallel.run_tasks(payload.get("tasks") or [], user["id"],
+                                  payload.get("max_workers") or 4,
+                                  payload.get("budget_tokens") or 200000)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc))
+
+
 @router.get("/teams")
 def list_teams(request: Request):
     auth.current_user(request)
-    rows = db.q("SELECT * FROM pf_teams ORDER BY updated_at DESC")
+    rows = db.q("SELECT * FROM pf_teams WHERE tenant_id=? "
+                "ORDER BY updated_at DESC", (tenantctx.current(),))
     return {"items": [_team_out(r) for r in rows], "total": len(rows)}
 
 
@@ -946,14 +994,14 @@ def create_team(request: Request, payload: dict = Body(default={})):
     now = services.now()
     db.x("INSERT INTO pf_teams(id,name,description,strategy,members,"
          "synthesizer_id,max_turns,kb_ids,status,owner_id,created_at,"
-         "updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)",
+         "updated_at,tenant_id) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)",
          (tid, name, payload.get("description") or "",
           payload.get("strategy") or "roundtable",
           services.jdump(_normalise_members(payload.get("members") or [])),
           payload.get("synthesizer_id") or "",
           int(payload.get("max_turns") or 4),
           services.jdump(services.as_list(payload.get("kb_ids"))),
-          "draft", user["id"], now, now))
+          "draft", user["id"], now, now, tenantctx.current()))
     services.audit(user["id"], "team.create", tid, name)
     return _team_out(db.one("SELECT * FROM pf_teams WHERE id=?", (tid,)))
 
@@ -961,7 +1009,8 @@ def create_team(request: Request, payload: dict = Body(default={})):
 @router.patch("/teams/{team_id}")
 def update_team(request: Request, team_id: str, payload: dict = Body(default={})):
     user = auth.require(request, "editor")
-    row = db.one("SELECT * FROM pf_teams WHERE id=?", (team_id,))
+    row = db.one("SELECT * FROM pf_teams WHERE id=? AND tenant_id=?",
+               (team_id, tenantctx.current()))
     if not row:
         raise HTTPException(404, "团队不存在")
     sets, args = [], []
@@ -986,12 +1035,16 @@ def update_team(request: Request, team_id: str, payload: dict = Body(default={})
         db.x(f"UPDATE pf_teams SET {', '.join(sets)},updated_at=? WHERE id=?",
              args)
         services.audit(user["id"], "team.update", team_id, ",".join(payload))
-    return _team_out(db.one("SELECT * FROM pf_teams WHERE id=?", (team_id,)))
+    return _team_out(db.one("SELECT * FROM pf_teams WHERE id=? AND tenant_id=?",
+               (team_id, tenantctx.current())))
 
 
 @router.delete("/teams/{team_id}")
 def delete_team(request: Request, team_id: str):
     user = auth.require(request, "admin")
+    if not db.one("SELECT id FROM pf_teams WHERE id=? AND tenant_id=?",
+                  (team_id, tenantctx.current())):
+        raise HTTPException(404, "团队不存在")
     db.x("DELETE FROM pf_teams WHERE id=?", (team_id,))
     services.audit(user["id"], "team.delete", team_id, "")
     return {"ok": True}
@@ -1000,7 +1053,8 @@ def delete_team(request: Request, team_id: str):
 @router.post("/teams/{team_id}/run")
 def run_team(request: Request, team_id: str, payload: dict = Body(default={})):
     user = auth.current_user(request)
-    team = db.one("SELECT * FROM pf_teams WHERE id=?", (team_id,))
+    team = db.one("SELECT * FROM pf_teams WHERE id=? AND tenant_id=?",
+               (team_id, tenantctx.current()))
     if not team:
         raise HTTPException(404, "团队不存在")
     prompt = (payload.get("message") or "").strip()

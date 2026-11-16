@@ -5,6 +5,7 @@ from .. import db
 DDL = """
 CREATE TABLE IF NOT EXISTS kb2_bases(
   id TEXT PRIMARY KEY, name TEXT NOT NULL, description TEXT DEFAULT '',
+  tenant_id TEXT DEFAULT 't_default',
   chunk_size INTEGER DEFAULT 512, chunk_overlap INTEGER DEFAULT 80,
   embedding_model TEXT DEFAULT '', status TEXT DEFAULT 'ready',
   created_at TEXT, updated_at TEXT);
@@ -38,6 +39,10 @@ CREATE INDEX IF NOT EXISTS idx_kb2_chunks_base ON kb2_chunks(kb_id);
 def init():
     c = db.conn()
     c.executescript(DDL)
+    base_cols = {r[1] for r in c.execute("PRAGMA table_info(kb2_bases)")}
+    if "tenant_id" not in base_cols:
+        c.execute("ALTER TABLE kb2_bases ADD COLUMN tenant_id "
+                  "TEXT DEFAULT 't_default'")
     cols = {r[1] for r in c.execute("PRAGMA table_info(kb2_knowledges)")}
     for name, ddl in (("sha", "TEXT DEFAULT ''"),
                       ("tags", "JSON DEFAULT '[]'"),

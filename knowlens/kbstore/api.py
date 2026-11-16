@@ -17,22 +17,55 @@ UNASSIGNED_SPACE = "sp_unassigned"
 
 def _ensure_space(space_id):
     """Knowledge bases may live outside a workspace."""
+    from .. import tenantctx
+    tenant = tenantctx.current()
     if space_id:
         return space_id
-    if not db.one("SELECT id FROM spaces WHERE id=?", (UNASSIGNED_SPACE,)):
-        db.x("INSERT OR IGNORE INTO spaces(id,name,description,created_at) "
-             "VALUES(?,?,?,?)",
-             (UNASSIGNED_SPACE, "未分组", "不属于任何空间的知识库",
+    space_id = (UNASSIGNED_SPACE if tenant == "t_default"
+                else UNASSIGNED_SPACE + "_" + tenant)
+    if not db.one("SELECT id FROM spaces WHERE id=?", (space_id,)):
+        db.x("INSERT OR IGNORE INTO spaces(id,name,description,tenant_id,"
+             "created_at) VALUES(?,?,?,?,?)",
+             (space_id, "未分组", "不属于任何空间的知识库", tenant,
               services.now()))
-    return UNASSIGNED_SPACE
+    return space_id
 
 
 def _kb_or_404(kb_id):
-    row = db.one("SELECT * FROM libraries WHERE id=?", (kb_id,))
+    from .. import tenantctx
+    row = db.one(
+        "SELECT l.* FROM libraries l LEFT JOIN spaces s ON s.id=l.space_id "
+        "WHERE l.id=? AND COALESCE(s.tenant_id,'t_default')=?",
+        (kb_id, tenantctx.current()))
     if not row:
         raise HTTPException(404, "知识库不存在")
     row["config"] = services.jload(row.get("config"), {})
     return row
+
+
+def _doc_or_404(doc_id):
+    from .. import tenantctx
+    row = db.one(
+        "SELECT d.* FROM documents d JOIN libraries l ON l.id=d.library_id "
+        "LEFT JOIN spaces s ON s.id=l.space_id "
+        "WHERE d.id=? AND COALESCE(s.tenant_id,'t_default')=?",
+        (doc_id, tenantctx.current()))
+    if not row:
+        raise HTTPException(404, "文档不存在")
+    return row
+
+
+def _chunk_or_404(chunk_id):
+    from .. import tenantctx
+    row = db.one(
+        "SELECT c.id FROM chunks c JOIN libraries l ON l.id=c.kb_id "
+        "LEFT JOIN spaces s ON s.id=l.space_id "
+        "WHERE c.id=? AND COALESCE(s.tenant_id,'t_default')=?",
+        (chunk_id, tenantctx.current()))
+    if not row:
+        raise HTTPException(404, "条目不存在")
+    return row
+    _doc_or_404(doc_id)
 
 
 def _public_kb(row):
@@ -48,11 +81,18 @@ def _public_kb(row):
 @router.get("")
 def list_kbs(request: Request, space_id: str = ""):
     auth.current_user(request)
+    from .. import tenantctx
+    tenant = tenantctx.current()
     if space_id:
-        rows = db.q("SELECT * FROM libraries WHERE space_id=? "
-                    "ORDER BY created_at DESC", (space_id,))
+        rows = db.q(
+            "SELECT l.* FROM libraries l JOIN spaces s ON s.id=l.space_id "
+            "WHERE l.space_id=? AND s.tenant_id=? ORDER BY l.created_at DESC",
+            (space_id, tenant))
     else:
-        rows = db.q("SELECT * FROM libraries ORDER BY created_at DESC")
+        rows = db.q(
+            "SELECT l.* FROM libraries l LEFT JOIN spaces s "
+            "ON s.id=l.space_id WHERE COALESCE(s.tenant_id,'t_default')=? "
+            "ORDER BY l.created_at DESC", (tenant,))
     return {"items": [_public_kb(row) for row in rows], "total": len(rows)}
 
 
@@ -63,8 +103,11 @@ def create_kb(request: Request, payload: dict = Body(default={})):
     if not name:
         raise HTTPException(400, "知识库名称不能为空")
     space_id = (payload.get("space_id") or "").strip()
-    if space_id and not db.one("SELECT id FROM spaces WHERE id=?", (space_id,)):
-        raise HTTPException(400, "空间不存在")
+    if space_id:
+        from .. import tenantctx
+        if not db.one("SELECT id FROM spaces WHERE id=? AND tenant_id=?",
+                      (space_id, tenantctx.current())):
+            raise HTTPException(400, "空间不存在")
     space_id = _ensure_space(space_id)
     kb_id = services.uid("kb_")
     db.x("INSERT INTO libraries(id,space_id,name,description,summary,"
@@ -173,6 +216,7 @@ async def upload(request: Request, kb_id: str, files: list[UploadFile] = File(..
 @router.get("/documents/{doc_id}")
 def get_document(request: Request, doc_id: str):
     auth.current_user(request)
+    _doc_or_404(doc_id)
     row = ingest.get_document(doc_id)
     if not row:
         raise HTTPException(404, "文档不存在")
@@ -183,6 +227,7 @@ def get_document(request: Request, doc_id: str):
 def update_document(request: Request, doc_id: str,
                     payload: dict = Body(default={})):
     user = auth.require(request, "editor")
+    _doc_or_404(doc_id)
     row = ingest.update_document(
         doc_id, tags=payload.get("tags"), enabled=payload.get("enabled"),
         valid_from=payload.get("valid_from"),
@@ -198,6 +243,7 @@ def update_document(request: Request, doc_id: str,
 @router.delete("/documents/{doc_id}")
 def delete_document(request: Request, doc_id: str, purge: bool = False):
     user = auth.require(request, "editor")
+    _doc_or_404(doc_id)
     if purge:
         ok = ingest.delete_document(doc_id, purge=True)
     else:
@@ -278,6 +324,7 @@ def faq_create(request: Request, kb_id: str, payload: dict = Body(default={})):
 def faq_update(request: Request, entry_id: str,
                payload: dict = Body(default={})):
     user = auth.require(request, "editor")
+    _chunk_or_404(entry_id)
     from . import faq
     row = faq.update_entry(entry_id, payload)
     if not row:
@@ -289,6 +336,7 @@ def faq_update(request: Request, entry_id: str,
 @router.delete("/faq/entries/{entry_id}")
 def faq_delete(request: Request, entry_id: str):
     user = auth.require(request, "editor")
+    _chunk_or_404(entry_id)
     from . import faq
     if not faq.delete_entry(entry_id):
         raise HTTPException(404, "FAQ 条目不存在")
@@ -338,6 +386,7 @@ def faq_search(request: Request, kb_id: str, payload: dict = Body(default={})):
 @router.post("/documents/{doc_id}/sensitive/rescan")
 def sensitive_rescan(request: Request, doc_id: str):
     user = auth.require(request, "editor")
+    _doc_or_404(doc_id)
     doc = ingest.get_document(doc_id)
     if not doc:
         raise HTTPException(404, "文档不存在")
@@ -354,6 +403,7 @@ def sensitive_rescan(request: Request, doc_id: str):
 @router.get("/documents/{doc_id}/sensitive")
 def sensitive_findings(request: Request, doc_id: str):
     auth.current_user(request)
+    _doc_or_404(doc_id)
     rows = db.q("SELECT * FROM sensitive_findings WHERE document_id=? "
                 "ORDER BY created_at DESC", (doc_id,))
     for row in rows:
@@ -524,6 +574,7 @@ def list_folders(request: Request, kb_id: str):
 def reparse_document(request: Request, doc_id: str,
                      payload: dict = Body(default=None)):
     user = auth.require(request, "editor")
+    _doc_or_404(doc_id)
     row = ingest.reparse_document(doc_id, payload or None)
     if not row:
         raise HTTPException(404, "文档不存在")
@@ -534,6 +585,7 @@ def reparse_document(request: Request, doc_id: str,
 @router.get("/documents/{doc_id}/chunks")
 def document_chunks(request: Request, doc_id: str):
     auth.current_user(request)
+    _doc_or_404(doc_id)
     if not ingest.get_document(doc_id):
         raise HTTPException(404, "文档不存在")
     return {"items": ingest.chunks(doc_id)}
@@ -543,6 +595,7 @@ def document_chunks(request: Request, doc_id: str):
 def enrich_document(request: Request, doc_id: str,
                     payload: dict = Body(default={})):
     user = auth.require(request, "editor")
+    _doc_or_404(doc_id)
     if not ingest.get_document(doc_id):
         raise HTTPException(404, "文档不存在")
     from . import enrich
@@ -554,6 +607,7 @@ def enrich_document(request: Request, doc_id: str,
 @router.post("/documents/{doc_id}/summary")
 def regenerate_summary(request: Request, doc_id: str):
     user = auth.require(request, "editor")
+    _doc_or_404(doc_id)
     if not ingest.get_document(doc_id):
         raise HTTPException(404, "文档不存在")
     from . import enrich
@@ -567,6 +621,7 @@ def regenerate_summary(request: Request, doc_id: str):
 @router.get("/documents/{doc_id}/versions")
 def document_versions(request: Request, doc_id: str):
     auth.current_user(request)
+    _doc_or_404(doc_id)
     rows = db.q("SELECT id,version_no,source,chars,status,created_at,"
                 "activated_at FROM document_versions WHERE document_id=? "
                 "ORDER BY version_no DESC", (doc_id,))

@@ -27,7 +27,7 @@ def conn():
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS spaces(
   id TEXT PRIMARY KEY, name TEXT NOT NULL, description TEXT DEFAULT '',
-  created_at TEXT);
+  tenant_id TEXT DEFAULT 't_default', created_at TEXT);
 CREATE TABLE IF NOT EXISTS libraries(
   id TEXT PRIMARY KEY, space_id TEXT NOT NULL REFERENCES spaces(id) ON DELETE CASCADE,
   name TEXT NOT NULL, description TEXT DEFAULT '', summary TEXT DEFAULT '',
@@ -115,6 +115,10 @@ def init():
     c = conn()
     c.executescript(SCHEMA)
     # Migration for old databases: add newly introduced columns
+    scols = {r[1] for r in c.execute("PRAGMA table_info(spaces)")}
+    if "tenant_id" not in scols:
+        c.execute("ALTER TABLE spaces ADD COLUMN tenant_id "
+                  "TEXT DEFAULT 't_default'")
     cols = {r[1] for r in c.execute("PRAGMA table_info(documents)")}
     for name, ddl in (("image_count", "INTEGER DEFAULT 0"),
                       ("vision", "INTEGER DEFAULT 1"),

@@ -149,10 +149,24 @@ def init():
         if "kb_ids" not in tcols:
             c.execute(f"ALTER TABLE {table} ADD COLUMN kb_ids JSON "
                       "DEFAULT '[]'")
+    for table in ("pf_agents", "pf_teams", "pf_skills", "pf_experts"):
+        tcols = {r[1] for r in c.execute(f"PRAGMA table_info({table})")}
+        if "tenant_id" not in tcols:
+            c.execute(f"ALTER TABLE {table} ADD COLUMN tenant_id "
+                      "TEXT DEFAULT 't_default'")
     c.commit()
     from ..harness import events as harness_events
     harness_events.init()
     seed()
+    try:
+        from ..accounts import schema as accounts_schema
+        from ..gateway import schema as gateway_schema
+        from ..gateway import service as gateway_service
+        accounts_schema.init()
+        gateway_schema.init()
+        gateway_service.seed_env()
+    except Exception:
+        pass
 
 
 def seed():

@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>运行监控 · KnowLens</title>
+<style>
+:root{--bg:#f7f5f0;--panel:#fff;--text:#1f1e1b;--muted:#918d83;--line:#e7e3da;--accent:#d97757;--serif:"Songti SC","STSong","SimSun",Georgia,serif;--sans:"Segoe UI","PingFang SC","Microsoft YaHei",system-ui,sans-serif}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);font-family:var(--sans);color:var(--text);padding:28px 20px}
+.wrap{max-width:1080px;margin:0 auto}
+.head{display:flex;align-items:baseline;gap:10px;margin-bottom:16px}.head b{font-family:var(--serif);font-size:22px;font-weight:500}
+.head small{color:var(--muted);font-size:11px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px}
+.k{font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.v{font-size:22px;margin-top:4px;font-variant-numeric:tabular-nums}
+.sub{font-size:10.5px;color:var(--muted);margin-top:4px}
+.section{margin-top:16px;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px}
+.section h2{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:500;margin:0 0 8px}
+table{width:100%;border-collapse:collapse;font-size:11.5px}th,td{text-align:left;padding:6px 4px;border-top:1px solid var(--line)}
+th{color:var(--muted);font-weight:500;border-top:0}
+.alert{padding:7px 9px;border-radius:9px;font-size:11.5px;margin-bottom:6px;background:#faf3ec;color:#8a4d2f}
+.alert.critical{background:#fbeae6;color:#a33d26}
+.alert .silence{margin-left:6px;border:1px solid #d8c9bd;background:#fff;border-radius:6px;font-size:10px;padding:1px 6px;cursor:pointer;color:#57544c}
+.ok{color:var(--muted);font-size:11.5px}
+a{color:var(--accent);text-decoration:none}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="head"><b>运行监控</b><small id="stamp">加载中…</small></div>
+  <div class="grid" id="cards"></div>
+  <div class="section" id="alerts"><h2>告警</h2><div class="ok">加载中…</div></div>
+  <div class="section"><h2>模型成本</h2><div id="models"></div></div>
+  <div class="section"><h2>任务成本</h2><div id="tasks"></div></div>
+  <div class="section"><h2>死信任务</h2><div id="dead"><div class="ok">加载中…</div></div></div>
+  <div class="section"><h2>最近会话</h2><div id="traces"></div></div>
+</div>
+<script>
+(function(){
+  const esc = (v) => String(v == null ? "" : v).replace(/&/g,"&amp;").replace(/</g,"&lt;");
+  function table(rows, cols){
+    if(!rows || !rows.length) return '<div class="ok">暂无数据</div>';
+    const head = cols.map(c => '<th>' + c[0] + '</th>').join('');
+    const body = rows.map(r => '<tr>' + cols.map(c => '<td>' + esc(c[1](r)) + '</td>').join('') + '</tr>').join('');
+    return '<table><thead><tr>' + head + '</tr></thead><tbody>' + body + '</tbody></table>';
+  }
+  function cards(s){
+    const llm = s.llm || {}, lat = s.latency || {}, jobs = s.jobs || {};
+    const totalJobs = Object.values(jobs).reduce((a,b)=>a+Number(b||0),0);
+    const failed = Number(jobs.failed||0) + Number(jobs.dead||0);
+    return [
+      ['模型调用', llm.calls || 0, 'tokens ' + (llm.in_tokens||0) + ' / ' + (llm.out_tokens||0)],
+      ['成本', '$' + Number(llm.cost||0).toFixed(3), '累计 USD'],
+      ['任务平均耗时', (lat.avg_ms||0) + ' ms', '最大 ' + (lat.max_ms||0) + ' ms'],
+      ['队列任务', totalJobs, '失败/死信 ' + failed],
+      ['本地授权', (s.local_grants||{}).c || 0, 'Office 文档 ' + ((s.office_documents||{}).c||0)]
+    ];
+  }
+  async function loadDead(){
+    const host = document.getElementById("dead");
+    try {
+      const out = await (await fetch("/api/ops/jobs?status=dead&limit=20")).json();
+      const items = out.items || [];
+      if (!items.length) { host.innerHTML = '<div class="ok">没有死信任务</div>'; return; }
+      host.innerHTML = table(items, [
+        ["任务", r => r.task_id], ["尝试", r => r.attempts],
+        ["错误", r => String(r.last_error || "").slice(0, 60)],
+        ["更新", r => String(r.updated_at || "").slice(0, 16)]]);
+      items.forEach((item) => {
+        const button = document.createElement("button");
+        button.textContent = "重试 " + item.task_id;
+        button.className = "silence";
+        button.onclick = async () => {
+          await fetch("/api/ops/jobs/" + item.id + "/retry", { method: "POST" });
+          loadDead();
+        };
+        host.appendChild(button);
+      });
+    } catch (err) { host.innerHTML = '<div class="ok">加载失败：' + err.message + '</div>'; }
+  }
+  async function load(){
+    try {
+      const data = await (await fetch("/api/observability/dashboard")).json();
+      document.getElementById("cards").innerHTML = cards(data.summary || {}).map(c =>
+        '<div class="card"><div class="k">' + c[0] + '</div><div class="v">' + esc(c[1]) + '</div><div class="sub">' + esc(c[2]) + '</div></div>').join('');
+      const alerts = data.alerts || [];
+      document.getElementById("alerts").innerHTML = '<h2>告警</h2>' + (alerts.length
+        ? alerts.map(a => '<div class="alert ' + esc(a.level) + '">' + esc(a.message) +
+            ' · ' + esc(a.count) + ' <button class="silence" data-code="' +
+            esc(a.code) + '">静默 1h</button></div>').join('')
+        : '<div class="ok">没有告警</div>');
+      document.querySelectorAll(".silence").forEach((button) => {
+        button.onclick = async () => {
+          await fetch("/api/observability/alerts/silence", {
+            method: "POST", headers: {"Content-Type": "application/json"},
+            body: JSON.stringify({ code: button.dataset.code, hours: 1 }) });
+          load();
+        };
+      });
+      document.getElementById("models").innerHTML = table(data.models, [
+        ['模型', r => r.model || '—'], ['调用', r => r.calls], ['tokens', r => r.tokens], ['成本', r => '$' + Number(r.cost||0).toFixed(3)]]);
+      document.getElementById("tasks").innerHTML = table(data.tasks, [
+        ['任务会话', r => r.task_id], ['调用', r => r.calls], ['tokens', r => r.tokens], ['成本', r => '$' + Number(r.cost||0).toFixed(3)]]);
+      loadDead();
+      document.getElementById("traces").innerHTML = table(data.traces, [
+        ['会话', r => '<a href="/harness">' + (r.title || r.id) + '</a>'], ['状态', r => r.status], ['更新', r => (r.updated_at||'').slice(0,16)]]);
+      document.getElementById("stamp").textContent = '更新于 ' + (data.generated_at || '');
+    } catch (err) {
+      document.getElementById("stamp").textContent = '加载失败：' + err.message;
+    }
+  }
+  load();
+  setInterval(load, 15000);
+})();
+</script>
+</body>
+</html>

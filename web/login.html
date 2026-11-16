@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>登录 · KnowLens</title>
+<style>
+:root{--bg:#f7f5f0;--panel:#fff;--text:#1f1e1b;--muted:#918d83;--line:#e7e3da;--accent:#d97757;--err:#a33d26;--serif:"Songti SC","STSong","SimSun",Georgia,serif;--sans:"Segoe UI","PingFang SC","Microsoft YaHei",system-ui,sans-serif}
+*{box-sizing:border-box}html,body{height:100%;margin:0}body{background:var(--bg);font-family:var(--sans);color:var(--text);display:grid;place-items:center;padding:24px}
+.card{width:min(380px,100%);background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:24px;box-shadow:0 24px 70px rgba(31,30,27,.12)}
+.brand{display:flex;align-items:center;gap:9px;margin-bottom:18px}.mark{color:var(--accent);font-size:19px}.brand b{display:block;font-size:15px}.brand small{display:block;color:var(--muted);font-size:10.5px}
+h1{font-family:var(--serif);font-size:23px;font-weight:500;margin:0 0 4px}p{font-size:11.5px;color:var(--muted);margin:0 0 16px;line-height:1.6}
+label{display:flex;flex-direction:column;gap:4px;font-size:11px;color:#57544c;margin-bottom:10px}
+input{border:1px solid var(--line);border-radius:9px;padding:9px 11px;font-size:13px;outline:none;background:#fbf9f5}
+input:focus{border-color:#d3ad98;background:#fff}
+.error{color:var(--err);font-size:11px;min-height:18px;line-height:1.5;margin:2px 0 8px}
+button{width:100%;border:0;border-radius:9px;padding:10px;background:var(--text);color:#fbf9f5;font-size:12.5px;font-weight:500;cursor:pointer}
+button:disabled{opacity:.6}.foot{font-size:9.8px;color:var(--muted);text-align:center;margin-top:12px;line-height:1.6}
+</style>
+</head>
+<body>
+<div class="card">
+  <div class="brand"><span class="mark">✳</span><div><b>KnowLens</b><small>数字员工 · 本地工作站</small></div></div>
+  <h1 id="title">登录</h1>
+  <p id="sub">使用你的账号进入工作台</p>
+  <label id="name-wrap" style="display:none">管理员名称<input id="name" placeholder="你的名字"></label>
+  <label><span id="ident-label">账号或邮箱</span><input id="ident" autocomplete="username" placeholder="admin@example.com"></label>
+  <label>密码<input id="password" type="password" autocomplete="current-password" placeholder="至少 8 位"></label>
+  <label id="code-wrap" style="display:none">动态验证码<input id="code" inputmode="numeric" autocomplete="one-time-code" placeholder="6 位数字"></label>
+  <div class="error" id="error"></div>
+  <button id="submit">登录</button>
+  <button id="sso" style="display:none;margin-top:8px;background:#f1ece2;color:#1f1e1b">使用企业 SSO 登录</button>
+  <div class="foot" id="foot">首次使用会初始化本机管理员，密码只保存在本机。</div>
+</div>
+<script>
+(function(){
+  const params = new URLSearchParams(location.search);
+  const rawNext = params.get("next") || "/tasks";
+  const next = rawNext.startsWith("/") && !rawNext.startsWith("//") ? rawNext : "/tasks";
+  let mode = "login";
+  const $ = (s) => document.querySelector(s);
+  function show(modeName, status){
+    mode = modeName;
+    const setup = modeName === "setup";
+    $("#title").textContent = setup ? "初始化本机管理员" : "登录";
+    $("#sub").textContent = setup ? "首次使用需要设置管理员密码；密码只保存在本机。" : "使用你的账号进入工作台";
+    $("#ident-label").textContent = setup ? "邮箱" : "账号或邮箱";
+    $("#name-wrap").style.display = setup ? "flex" : "none";
+    $("#submit").textContent = setup ? "创建管理员并进入" : "登录";
+    $("#password").autocomplete = setup ? "new-password" : "current-password";
+    if (status && status.user) {
+      $("#ident").value = status.user.email || status.user.id || "";
+    }
+    setTimeout(() => $("#ident").focus(), 50);
+  }
+  async function boot(){
+    let status = {};
+    try { status = await (await fetch("/api/auth/status")).json(); } catch(e) {}
+    if (status.authenticated) { location.replace(next); return; }
+    if (status.setup_required) show("setup", status);
+    else show("login", status);
+    try {
+      const sso = await (await fetch("/api/auth/oidc/status")).json();
+      if (sso.enabled && !status.setup_required) {
+        const button = $("#sso");
+        button.style.display = "block";
+        button.onclick = async () => {
+          const started = await (await fetch("/api/auth/oidc/start")).json();
+          if (started.url) location.href = started.url + "&next=" +
+            encodeURIComponent(next);
+          else $("#error").textContent = started.detail || "SSO 未配置";
+        };
+      }
+    } catch (err) { /* SSO optional */ }
+  }
+  async function submit(){
+    const ident = $("#ident").value.trim();
+    const password = $("#password").value;
+    const name = $("#name").value.trim();
+    const code = $("#code").value.trim();
+    $("#error").textContent = "";
+    if (!ident || !password) { $("#error").textContent = "请填写账号与密码"; return; }
+    const button = $("#submit"); button.disabled = true;
+    try {
+      const url = mode === "setup" ? "/api/auth/setup" : "/api/auth/login";
+      const body = mode === "setup"
+        ? {email: ident, password, name: name || "管理员"}
+        : {identifier: ident, password, code};
+      const res = await fetch(url, {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(body)});
+      const out = await res.json();
+      if (!res.ok) throw new Error(out.detail || ("HTTP " + res.status));
+      location.replace(next);
+    } catch (err) {
+      $("#error").textContent = err.message;
+      if (String(err.message).indexOf("MFA_REQUIRED") >= 0) {
+        $("#code-wrap").style.display = "flex";
+        setTimeout(() => $("#code").focus(), 30);
+      }
+      button.disabled = false;
+    }
+  }
+  $("#submit").onclick = submit;
+  $("#password").addEventListener("keydown", (event) => {
+    if (event.isComposing) return;
+    if (event.key === "Enter") submit();
+  });
+  boot();
+})();
+</script>
+</body>
+</html>

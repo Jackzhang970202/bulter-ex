@@ -1,9 +1,9 @@
 /* KnowLens PWA service worker: network-first with an offline shell fallback. */
-const CACHE = "knowlens-shell-v6";
+const CACHE = "knowlens-shell-v25";
 const SHELL = [
   "/tasks",
-  "/static/tasks.css?v=20261111z4",
-  "/static/tasks.js?v=20261111z4",
+  "/static/tasks.css?v=20261111z12",
+  "/static/tasks.js?v=20261111z12",
   "/static/vendor/marked.min.js",
   "/manifest.webmanifest",
 ];

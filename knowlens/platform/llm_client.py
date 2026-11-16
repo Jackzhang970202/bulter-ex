@@ -51,6 +51,23 @@ def _channels():
     return out
 
 
+def _is_local(ch):
+    from urllib.parse import urlparse
+    host = (urlparse(ch.get("base_url") or "").hostname or "").lower()
+    return host in ("localhost", "127.0.0.1", "::1") or host.endswith(".local")
+
+
+def _guarded(ch, messages):
+    """Apply the outbound DLP policy for non-local providers."""
+    from ..security import dlp
+    if not dlp.enabled() or _is_local(ch):
+        return messages
+    try:
+        return dlp.outbound_messages(messages)
+    except dlp.DLPError as exc:
+        raise LLMError(exc.code, str(exc))
+
+
 def available_channels():
     return [{"name": c["name"], "protocol": c["protocol"],
              "model": c["model"], "configured": True} for c in _channels()]
@@ -221,16 +238,16 @@ def _parse_anthropic(resp):
 
 
 def complete(messages, tools=None, model=None, temperature=0.2,
-             max_tokens=4000, json_mode=False):
+             max_tokens=4000, json_mode=False, channels=None):
     """Non-streaming completion with channel fallback and usage accounting."""
     if stub_mode():
         return _stub(messages, tools)
     errors = []
-    for ch in _channels():
+    for ch in (channels if channels is not None else _channels()):
         if model and ch["name"] == "primary":
             ch = dict(ch, model=normalize_model(model))
-        body = _payload(ch, messages, tools, temperature, max_tokens, False,
-                        json_mode)
+        body = _payload(ch, _guarded(ch, messages), tools, temperature,
+                        max_tokens, False, json_mode)
         try:
             resp = _post(ch, body, False)
             data = (_parse_anthropic(resp) if ch["protocol"] == "anthropic"
@@ -257,7 +274,7 @@ def _record_usage(usage):
 
 
 def stream(messages, tools=None, model=None, temperature=0.2,
-           max_tokens=4000):
+           max_tokens=4000, channels=None):
     """Yield events: channel, delta, tool_calls, usage, done.
 
     Falls back to the next channel only when no token has been emitted yet.
@@ -271,10 +288,11 @@ def stream(messages, tools=None, model=None, temperature=0.2,
         yield {"type": "done"}
         return
     errors = []
-    for ch in _channels():
+    for ch in (channels if channels is not None else _channels()):
         if model and ch["name"] == "primary":
             ch = dict(ch, model=normalize_model(model))
-        body = _payload(ch, messages, tools, temperature, max_tokens, True, False)
+        body = _payload(ch, _guarded(ch, messages), tools, temperature,
+                        max_tokens, True, False)
         state = {"emitted": False}
         try:
             resp = _post(ch, body, True)

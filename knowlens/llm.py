@@ -10,6 +10,9 @@ import os
 import re
 import threading
 
+os.environ.setdefault("LITELLM_LOCAL_MODEL_COST_MAP", "True")
+os.environ.setdefault("LITELLM_DONT_SHOW_FEEDBACK", "True")
+
 from . import config, db
 
 _state = {"channel": None, "model_ref": None, "fail": 0, "lock": threading.Lock()}
@@ -76,6 +79,14 @@ def channel():
     if not _state["channel"]:
         init()
     return _state["channel"]
+
+
+def status():
+    """Cheap non-blocking channel summary (never probes the network)."""
+    name = _state["channel"] or "mimo"
+    ch = CHANNELS.get(name) or config.MIMO
+    return {"channel": name, "protocol": ch.get("protocol") or "openai",
+            "model": ch.get("model") or ""}
 
 
 def model_ref():

@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>开始使用 · KnowLens</title>
+<style>
+:root{--bg:#f7f5f0;--panel:#fff;--text:#1f1e1b;--muted:#918d83;--line:#e7e3da;--accent:#d97757;--err:#a33d26;--serif:"Songti SC","STSong","SimSun",Georgia,serif;--sans:"Segoe UI","PingFang SC","Microsoft YaHei",system-ui,sans-serif}
+*{box-sizing:border-box}body{margin:0;min-height:100vh;background:var(--bg);font-family:var(--sans);color:var(--text);display:grid;place-items:center;padding:24px}
+.card{width:min(520px,100%);background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:26px;box-shadow:0 24px 70px rgba(31,30,27,.12)}
+.brand{display:flex;align-items:center;gap:10px;margin-bottom:18px}.mark{color:var(--accent);font-size:20px}.brand b{display:block;font-size:15px}.brand small{display:block;color:var(--muted);font-size:10.5px}
+.steps{display:flex;gap:6px;margin:0 0 18px}.step{flex:1;height:3px;border-radius:99px;background:#ece7dd}.step.on{background:var(--accent)}
+h1{font-family:var(--serif);font-size:24px;font-weight:500;margin:0 0 6px}p.sub{font-size:12px;color:var(--muted);line-height:1.7;margin:0 0 18px}
+label{display:flex;flex-direction:column;gap:5px;font-size:11px;color:#57544c;margin-bottom:11px}
+input,select{border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:13px;outline:none;background:#fbf9f5;font-family:var(--sans)}
+input:focus,select:focus{border-color:#d3ad98;background:#fff}
+.actions{display:flex;gap:8px;margin-top:16px}.btn{border:0;border-radius:10px;padding:10px 16px;font-size:12.5px;cursor:pointer;background:#f1ece2;color:var(--text);text-decoration:none;display:inline-block}
+.btn.primary{background:var(--text);color:#fbf9f5}.btn:disabled{opacity:.6}
+.err{color:var(--err);font-size:11px;min-height:16px;margin-top:6px}
+.foot{margin-top:14px;font-size:9.8px;color:var(--muted);line-height:1.6}
+</style>
+</head>
+<body>
+<div class="card">
+  <div class="brand"><span class="mark">✳</span><div><b>KnowLens</b><small>数字员工 · 首次设置</small></div></div>
+  <div class="steps"><div class="step on" id="s1"></div><div class="step" id="s2"></div><div class="step" id="s3"></div></div>
+  <div id="view"></div>
+  <div class="foot">所有设置都保存在本机；可随时在「设置」页修改。</div>
+</div>
+<script>
+(function(){
+  const $ = (s) => document.querySelector(s);
+  let step = 1, hasAdmin = false;
+  const view = $("#view");
+  const esc = (v) => String(v == null ? "" : v).replace(/&/g,"&amp;").replace(/</g,"&lt;");
+  function marks(){
+    [1,2,3].forEach((n) => $("#s"+n).classList.toggle("on", n <= step));
+  }
+  async function post(path, body){
+    const res = await fetch(path, {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(body||{})});
+    const out = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(out.detail || ("HTTP " + res.status));
+    return out;
+  }
+  function renderAdmin(){
+    view.innerHTML = '<h1>创建本机管理员</h1><p class="sub">用于登录工作台，密码只保存在本机，不会上传。</p>' +
+      '<label>邮箱<input id="email" placeholder="admin@company.com" autocomplete="username"></label>' +
+      '<label>密码<input id="password" type="password" placeholder="至少 8 位" autocomplete="new-password"></label>' +
+      '<label>名称<input id="name" placeholder="你的名字（可选）"></label>' +
+      '<div class="err" id="err"></div><div class="actions"><button class="btn primary" id="next">创建并继续</button></div>';
+    $("#next").onclick = async () => {
+      $("#err").textContent = "";
+      try {
+        await post("/api/auth/setup", {email: $("#email").value.trim(),
+          password: $("#password").value, name: $("#name").value.trim() || "管理员"});
+        hasAdmin = true; step = 2; marks(); renderModel();
+      } catch (err) { $("#err").textContent = err.message; }
+    };
+  }
+  function renderModel(){
+    view.innerHTML = '<h1>连接模型（可选）</h1><p class="sub">可以现在填，也可以稍后在「设置 → 模型提供商」里配置。本地模型端点可留空密钥。</p>' +
+      '<label>名称<input id="gname" placeholder="例如 OpenAI / 本地 Ollama"></label>' +
+      '<label>Base URL<input id="gurl" placeholder="https://api.example.com/v1"></label>' +
+      '<label>API Key<input id="gkey" type="password" placeholder="本地模型可留空"></label>' +
+      '<label>模型 ID<input id="gmodel" placeholder="例如 gpt-5.5"></label>' +
+      '<div class="err" id="err"></div><div class="actions"><button class="btn" id="skip">稍后配置</button>' +
+      '<button class="btn primary" id="save">保存并继续</button></div>';
+    $("#skip").onclick = () => { step = 3; marks(); renderDone(); };
+    $("#save").onclick = async () => {
+      $("#err").textContent = "";
+      const name = $("#gname").value.trim(), url = $("#gurl").value.trim();
+      if (!name || !url) { $("#err").textContent = "请填写名称与 Base URL"; return; }
+      try {
+        const provider = await fetch("/api/gateway/providers", {method:"POST",
+          headers:{"Content-Type":"application/json"}, body:JSON.stringify({
+            name, kind:"openai", base_url:url, secret:$("#gkey").value.trim()})}).then(r => r.json());
+        const model = $("#gmodel").value.trim();
+        if (model) {
+          await fetch("/api/gateway/providers/" + provider.id + "/models", {method:"POST",
+            headers:{"Content-Type":"application/json"}, body:JSON.stringify({model, label:model})});
+        }
+        step = 3; marks(); renderDone();
+      } catch (err) { $("#err").textContent = err.message; }
+    };
+  }
+  function renderDone(){
+    view.innerHTML = '<h1>准备就绪</h1><p class="sub">接下来可以：新建任务、授权本地文件夹、导入技能包。首次建议先到「本地文件」授权一个真实目录。</p>' +
+      '<div class="actions"><a class="btn primary" href="/tasks">进入工作台</a>' +
+      '<a class="btn" href="/tasks#localfiles">授权本地文件</a></div>';
+  }
+  async function boot(){
+    try {
+      const status = await (await fetch("/api/auth/status")).json();
+      if (status.authenticated) { hasAdmin = true; step = 2; marks(); renderModel(); return; }
+      if (status.setup_required) { step = 1; marks(); renderAdmin(); return; }
+      step = 1; marks();
+      view.innerHTML = '<h1>请先登录</h1><p class="sub">已有管理员账号，请到登录页继续。</p><div class="actions"><a class="btn primary" href="/login?next=/tasks">去登录</a></div>';
+    } catch (err) {
+      view.innerHTML = '<h1>无法连接服务</h1><p class="sub">' + esc(err.message) + '</p>';
+    }
+  }
+  boot();
+})();
+</script>
+</body>
+</html>

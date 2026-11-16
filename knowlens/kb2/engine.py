@@ -25,22 +25,29 @@ def _safe(s):
     return re.sub(r"[^0-9A-Za-z_.-]+", "_", s)[:80]
 
 
-def create_base(name, description="", chunk_size=512, chunk_overlap=80):
+def create_base(name, description="", chunk_size=512, chunk_overlap=80,
+                tenant_id="t_default"):
     bid = "kb2_" + os.urandom(6).hex()
     now = db.now()
-    db.x("INSERT INTO kb2_bases(id,name,description,chunk_size,chunk_overlap,"
-         "status,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?)",
-         (bid, name.strip(), description.strip(), int(chunk_size),
-          int(chunk_overlap), "ready", now, now))
+    db.x("INSERT INTO kb2_bases(id,name,description,tenant_id,chunk_size,"
+         "chunk_overlap,status,created_at,updated_at) "
+         "VALUES(?,?,?,?,?,?,?,?,?)",
+         (bid, name.strip(), description.strip(), tenant_id or "t_default",
+          int(chunk_size), int(chunk_overlap), "ready", now, now))
     return db.one("SELECT * FROM kb2_bases WHERE id=?", (bid,))
 
 
-def list_bases():
-    return db.q("SELECT b.*, (SELECT COUNT(*) FROM kb2_knowledges k "
-                "WHERE k.kb_id=b.id) docs, "
-                "(SELECT COUNT(*) FROM kb2_chunks c WHERE c.kb_id=b.id "
-                "AND c.enabled=1) chunks "
-                "FROM kb2_bases b ORDER BY b.created_at DESC")
+def list_bases(tenant_id=None):
+    sql = ("SELECT b.*, (SELECT COUNT(*) FROM kb2_knowledges k "
+           "WHERE k.kb_id=b.id) docs, "
+           "(SELECT COUNT(*) FROM kb2_chunks c WHERE c.kb_id=b.id "
+           "AND c.enabled=1) chunks "
+           "FROM kb2_bases b")
+    args = ()
+    if tenant_id:
+        sql += " WHERE b.tenant_id=?"
+        args = (tenant_id,)
+    return db.q(sql + " ORDER BY b.created_at DESC", args)
 
 
 def delete_base(bid):

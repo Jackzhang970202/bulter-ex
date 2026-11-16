@@ -20,6 +20,11 @@ AUDIO_EXTS = ("mp3", "wav", "m4a", "mp4", "aac", "flac", "ogg", "wma")
 _ENGINE = None
 
 
+def has_ffmpeg():
+    """Cheap availability check used by /api/status (no bundling or copying)."""
+    return bool(shutil.which("ffmpeg"))
+
+
 def ffmpeg_path():
     p = shutil.which("ffmpeg")
     if p:

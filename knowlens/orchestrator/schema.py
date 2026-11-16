@@ -5,6 +5,7 @@ from .. import db
 DDL = """
 CREATE TABLE IF NOT EXISTS orch_tickets(
   id TEXT PRIMARY KEY, title TEXT NOT NULL, goal TEXT NOT NULL,
+  tenant_id TEXT DEFAULT 't_default',
   user_id TEXT DEFAULT '', status TEXT DEFAULT 'queued',
   profile TEXT DEFAULT 'worker',
   agent_id TEXT DEFAULT '', skill_ids JSON DEFAULT '[]',
@@ -20,9 +21,30 @@ CREATE TABLE IF NOT EXISTS orch_tickets(
   tokens_in INTEGER DEFAULT 0, tokens_out INTEGER DEFAULT 0,
   ms INTEGER DEFAULT 0, attempts INTEGER DEFAULT 0,
   created_at TEXT, updated_at TEXT, started_at TEXT, finished_at TEXT);
+CREATE TABLE IF NOT EXISTS orch_comments(
+  id TEXT PRIMARY KEY, ticket_id TEXT NOT NULL,
+  tenant_id TEXT DEFAULT 't_default', user_id TEXT DEFAULT '',
+  author TEXT DEFAULT '', body TEXT NOT NULL, created_at TEXT);
+CREATE INDEX IF NOT EXISTS idx_orch_comments_ticket
+  ON orch_comments(ticket_id, created_at);
+CREATE TABLE IF NOT EXISTS orch_shares(
+  id TEXT PRIMARY KEY, ticket_id TEXT NOT NULL,
+  token_hash TEXT NOT NULL, created_by TEXT DEFAULT '',
+  password_hash TEXT DEFAULT '',
+  expires_at TEXT DEFAULT '', revoked_at TEXT DEFAULT '', created_at TEXT);
+CREATE INDEX IF NOT EXISTS idx_orch_shares_token
+  ON orch_shares(token_hash);
+CREATE TABLE IF NOT EXISTS orch_event_keys(
+  key TEXT PRIMARY KEY, event TEXT DEFAULT '', created_at TEXT);
+CREATE TABLE IF NOT EXISTS orch_notifications(
+  id TEXT PRIMARY KEY, user_id TEXT NOT NULL, ticket_id TEXT DEFAULT '',
+  comment_id TEXT DEFAULT '', kind TEXT DEFAULT 'mention',
+  body TEXT DEFAULT '', read_at TEXT DEFAULT '', created_at TEXT);
+CREATE INDEX IF NOT EXISTS idx_orch_notify_user
+  ON orch_notifications(user_id, read_at);
 CREATE TABLE IF NOT EXISTS orch_projects(
   id TEXT PRIMARY KEY, name TEXT NOT NULL, description TEXT DEFAULT '',
-  created_at TEXT);
+  tenant_id TEXT DEFAULT 't_default', created_at TEXT);
 CREATE TABLE IF NOT EXISTS orch_remote_channels(
   id TEXT PRIMARY KEY, name TEXT, kind TEXT DEFAULT 'generic',
   owner_id TEXT DEFAULT '', token TEXT, reply_url TEXT DEFAULT '',
@@ -43,7 +65,7 @@ CREATE TABLE IF NOT EXISTS orch_events(
   payload JSON DEFAULT '{}', created_at TEXT);
 CREATE TABLE IF NOT EXISTS orch_triggers(
   id TEXT PRIMARY KEY, name TEXT NOT NULL, kind TEXT DEFAULT 'schedule',
-  cron TEXT DEFAULT '', enabled INTEGER DEFAULT 1,
+  cron TEXT DEFAULT '', event_name TEXT DEFAULT '', enabled INTEGER DEFAULT 1,
   title TEXT DEFAULT '', goal TEXT DEFAULT '', profile TEXT DEFAULT 'worker',
   agent_id TEXT DEFAULT '', skill_ids JSON DEFAULT '[]',
   space_id TEXT DEFAULT '', kb_ids JSON DEFAULT '[]',
@@ -53,6 +75,7 @@ CREATE TABLE IF NOT EXISTS orch_triggers(
   created_at TEXT);
 CREATE TABLE IF NOT EXISTS orch_connectors(
   id TEXT PRIMARY KEY, name TEXT NOT NULL, kind TEXT DEFAULT 'webhook',
+  tenant_id TEXT DEFAULT 't_default',
   config JSON DEFAULT '{}', enabled INTEGER DEFAULT 1, created_at TEXT);
 CREATE TABLE IF NOT EXISTS orch_outbox(
   id TEXT PRIMARY KEY, ticket_id TEXT NOT NULL, connector_id TEXT DEFAULT '',
@@ -70,8 +93,22 @@ CREATE INDEX IF NOT EXISTS idx_orch_outbox_status ON orch_outbox(status);
 def init():
     conn = db.conn()
     conn.executescript(DDL)
-    for table in ("orch_tickets", "orch_triggers"):
+    share_cols = {r[1] for r in conn.execute(
+        "PRAGMA table_info(orch_shares)")}
+    if "password_hash" not in share_cols:
+        conn.execute("ALTER TABLE orch_shares ADD COLUMN "
+                     "password_hash TEXT DEFAULT ''")
+    trigger_cols = {r[1] for r in conn.execute(
+        "PRAGMA table_info(orch_triggers)")}
+    if "event_name" not in trigger_cols:
+        conn.execute("ALTER TABLE orch_triggers ADD COLUMN event_name "
+                     "TEXT DEFAULT ''")
+    for table in ("orch_tickets", "orch_projects", "orch_triggers",
+                  "orch_connectors", "orch_remote_channels"):
         cols = {r[1] for r in conn.execute(f"PRAGMA table_info({table})")}
+        if "tenant_id" not in cols:
+            conn.execute(f"ALTER TABLE {table} ADD COLUMN tenant_id "
+                         "TEXT DEFAULT 't_default'")
         for name, ddl in (("mode", "TEXT DEFAULT 'craft'"),
                           ("model", "TEXT DEFAULT ''")):
             if name not in cols:

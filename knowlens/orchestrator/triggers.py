@@ -23,10 +23,15 @@ def _decode(row):
 def create(name, cron, title="", goal="", profile="worker", agent_id="",
            skill_ids=None, space_id="", kb_ids=None, connector_id="",
            approval_mode="auto", enabled=True, mode="craft", model="",
-           kind="schedule", run_at=""):
+           kind="schedule", run_at="", tenant_id="t_default", event_name=""):
     trigger_id = services.uid("tg_")
     next_run = ""
-    if kind == "once":
+    if kind == "event":
+        if not str(event_name or "").strip():
+            raise ValueError("事件触发器需要 event_name")
+        kind = "event"
+        cron = ""
+    elif kind == "once":
         if not run_at:
             raise ValueError("单次任务需要 run_at")
         next_run = run_at
@@ -37,17 +42,20 @@ def create(name, cron, title="", goal="", profile="worker", agent_id="",
             scheduler.parse(cron)
             next_run = scheduler.compute_next(cron).strftime(
                 "%Y-%m-%d %H:%M:%S")
-    db.x("INSERT INTO orch_triggers(id,name,kind,cron,enabled,title,goal,"
+    db.x("INSERT INTO orch_triggers(id,name,kind,cron,event_name,enabled,title,goal,"
          "profile,agent_id,skill_ids,space_id,kb_ids,connector_id,"
-         "approval_mode,mode,model,token,next_run,last_run,created_at) "
-         "VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+         "approval_mode,mode,model,token,next_run,last_run,created_at,"
+         "tenant_id) "
+         "VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
          (trigger_id, name or title or "定时任务", kind, cron or "",
+          str(event_name or ""),
           1 if enabled else 0, title or name or "", goal or "",
           profile or "worker", agent_id or "",
           services.jdump(skill_ids or []), space_id or "",
           services.jdump(kb_ids or []), connector_id or "",
           approval_mode or "auto", mode or "craft", model or "",
-          services.uid("wh_"), next_run, "", services.now()))
+          services.uid("wh_"), next_run, "", services.now(),
+          tenant_id or "t_default"))
     return get(trigger_id)
 
 
@@ -56,8 +64,12 @@ def get(trigger_id):
                           (trigger_id,)))
 
 
-def list_triggers():
-    rows = db.q("SELECT * FROM orch_triggers ORDER BY created_at DESC")
+def list_triggers(tenant_id=None):
+    if tenant_id:
+        rows = db.q("SELECT * FROM orch_triggers WHERE tenant_id=? "
+                    "ORDER BY created_at DESC", (tenant_id,))
+    else:
+        rows = db.q("SELECT * FROM orch_triggers ORDER BY created_at DESC")
     return [_decode(r) for r in rows]
 
 
@@ -67,7 +79,7 @@ def update(trigger_id, **fields):
         return None
     allowed = {"name", "enabled", "title", "goal", "profile", "agent_id",
                "skill_ids", "space_id", "kb_ids", "connector_id",
-               "approval_mode", "cron", "mode", "model"}
+               "approval_mode", "cron", "mode", "model", "event_name"}
     sets, args = [], []
     for key, value in fields.items():
         if key not in allowed:
@@ -204,3 +216,27 @@ def webhook_fire(token, payload):
                    ("title", "goal", "profile", "agent_id", "skill_ids",
                     "space_id", "kb_ids", "connector_id", "approval_mode")
                    if payload.get(k) is not None})
+
+def fire_event(event, tenant_id="t_default", key="", payload=None):
+    """Fire all enabled event triggers; an optional key deduplicates delivery."""
+    event = str(event or "").strip()
+    if not event:
+        raise ValueError("事件名不能为空")
+    key = str(key or "").strip()
+    if key and db.one("SELECT key FROM orch_event_keys WHERE key=?", (key,)):
+        return {"duplicate": True, "event": event, "fired": 0, "tickets": []}
+    if key:
+        db.x("INSERT INTO orch_event_keys(key,event,created_at) VALUES(?,?,?)",
+             (key, event, services.now()))
+    rows = db.q("SELECT * FROM orch_triggers WHERE kind='event' AND "
+                "event_name=? AND enabled=1 AND tenant_id=?", (event, tenant_id))
+    made = []
+    for row in rows:
+        trigger = _decode(row)
+        ticket = _ticket_from_trigger(trigger, origin="event")
+        if ticket:
+            made.append(ticket["id"])
+        db.x("UPDATE orch_triggers SET last_run=? WHERE id=?",
+             (services.now(), trigger["id"]))
+    return {"duplicate": False, "event": event, "fired": len(made),
+            "tickets": made}

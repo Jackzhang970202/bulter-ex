@@ -14,7 +14,8 @@ import threading
 import time
 
 from fastapi import FastAPI, HTTPException, UploadFile, File, Form, Request
-from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
+from fastapi.responses import (FileResponse, JSONResponse, RedirectResponse, Response,
+                               StreamingResponse)
 from fastapi.staticfiles import StaticFiles
 
 from . import (config, db, evolution, ingest, kb, llm, privacy, qa)
@@ -23,24 +24,170 @@ app = FastAPI(title="dept-kb-agent")
 
 WEB = os.path.join(config.ROOT, "web")
 
+CSP = ("default-src 'self'; img-src 'self' data: blob:; "
+       "style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; "
+       "connect-src 'self'; object-src 'self'; frame-src 'self'; "
+       "frame-ancestors 'none'; base-uri 'self'")
+
+
+async def _forward_to_leader(request: Request, leader: str, body: bytes):
+    """Proxy a write request to the elected leader node."""
+    from starlette.concurrency import run_in_threadpool
+    import requests
+    target = leader.rstrip("/") + request.url.path
+    if request.url.query:
+        target += "?" + request.url.query
+    keep = {"content-type", "cookie", "authorization", "x-api-key",
+            "x-user-id", "accept", "origin", "referer"}
+
+    def send():
+        headers = {key: value for key, value in request.headers.items()
+                   if key.lower() in keep}
+        return requests.request(request.method, target, data=body,
+                                headers=headers, timeout=60,
+                                allow_redirects=False)
+
+    try:
+        upstream = await run_in_threadpool(send)
+    except Exception as exc:
+        return JSONResponse({"detail": "LEADER_UNAVAILABLE: %s" % exc},
+                            status_code=502)
+    headers = {}
+    if upstream.headers.get("content-type"):
+        headers["content-type"] = upstream.headers["content-type"]
+    cookies = upstream.raw.headers.getlist("Set-Cookie") if upstream.raw else []
+    response = Response(content=upstream.content, status_code=upstream.status_code,
+                        headers=headers)
+    for cookie in cookies or []:
+        response.headers.append("set-cookie", cookie)
+    response.headers["X-KnowLens-Leader"] = leader
+    return response
+
+
+PUBLIC_API = ("/api/auth/status", "/api/auth/setup", "/api/auth/login",
+              "/api/auth/logout", "/api/auth/oidc/", "/api/status",
+              "/api/orchestrator/share/", "/api/desktop/update/check",
+              "/api/observability/")
+
+
+def _public_api(path):
+    return any(path == item or path.startswith(item) for item in PUBLIC_API)
+
+
+@app.middleware("http")
+async def security_headers(request: Request, call_next):
+    path = request.url.path
+    from . import tenantctx
+    user = None
+    try:
+        from .accounts import service as accounts
+        user = accounts.user_from_request(request)
+        if user:
+            tenantctx.set_current(user.get("tenant_id"))
+    except Exception:
+        user = None
+    if (path.startswith("/api/") and request.method not in
+            ("GET", "HEAD", "OPTIONS")):
+        try:
+            from .ops import ha as ops_ha
+            if ops_ha.is_replica():
+                allowed = (path.startswith("/api/auth/") or
+                           path.startswith("/api/ops/ha/") or
+                           path.startswith("/api/observability/") or
+                           path == "/api/status")
+                if not allowed:
+                    leader = os.environ.get("KNOWLENS_HA_LEADER_URL") or ""
+                    if leader and not path.startswith("/api/ops/ha/"):
+                        body = await request.body()
+                        return await _forward_to_leader(request, leader, body)
+                    return JSONResponse(
+                        {"detail": "READONLY_REPLICA: 当前为只读副本"},
+                        status_code=503)
+        except Exception:
+            pass
+    if path.startswith("/api/") and not _public_api(path):
+        try:
+            from .accounts import service as accounts
+            if accounts.enforced() and not user:
+                return JSONResponse({"detail": "AUTH_REQUIRED: 请先登录"},
+                                    status_code=401)
+        except Exception:
+            pass
+    if request.method not in ("GET", "HEAD", "OPTIONS"):
+        origin = request.headers.get("origin") or ""
+        if origin:
+            from urllib.parse import urlparse
+            if urlparse(origin).netloc != (request.headers.get("host") or ""):
+                return JSONResponse({"detail": "CSRF: 来源不被允许"}, status_code=403)
+    response = await call_next(request)
+    response.headers.setdefault("X-Content-Type-Options", "nosniff")
+    response.headers.setdefault("X-Frame-Options", "DENY")
+    response.headers.setdefault("Referrer-Policy", "no-referrer")
+    response.headers.setdefault("Content-Security-Policy", CSP)
+    if request.url.path.startswith("/api/"):
+        response.headers.setdefault("Cache-Control", "no-store")
+    return response
+
 
 # ────────────────────────── Basics ──────────────────────────
 
+@app.get("/healthz")
+def healthz():
+    return {"ok": True, "service": "knowlens"}
+
+
+@app.get("/readyz")
+def readyz():
+    checks = {}
+    try:
+        db.one("SELECT 1 AS ok")
+        checks["database"] = True
+    except Exception as exc:
+        checks["database"] = False
+        checks["database_error"] = str(exc)[:200]
+    try:
+        from . import pg
+        if pg.enabled():
+            pg_health = pg.health()
+            checks["postgres"] = bool(pg_health.get("ok"))
+            if not pg_health.get("ok"):
+                checks["postgres_error"] = pg_health.get("error") or ""
+    except Exception as exc:
+        checks["postgres"] = False
+        checks["postgres_error"] = str(exc)[:200]
+    try:
+        probe = os.path.join(config.DATA, ".readyz")
+        with open(probe, "w", encoding="utf-8") as fh:
+            fh.write("ok")
+        os.remove(probe)
+        checks["data_dir"] = True
+    except Exception:
+        checks["data_dir"] = False
+    required = ["database", "data_dir"]
+    if "postgres" in checks:
+        required.append("postgres")
+    ready = all(checks.get(key) for key in required)
+    return JSONResponse({"ok": ready, "checks": checks},
+                        status_code=200 if ready else 503)
+
+
 @app.get("/api/status")
 def status():
-    ch = llm.current_channel()
+    ch = llm.status()
     return {"ok": True, "app": config.APP_NAME, "version": config.VERSION,
             "data_dir": config.DATA,
-            "channel": llm.channel(), "protocol": ch["protocol"],
+            "channel": ch["channel"], "protocol": ch["protocol"],
             "model": ch["model"],
             "spaces": db.one("SELECT COUNT(*) c FROM spaces")["c"],
             "docs_ready": db.one(
                 "SELECT COUNT(*) c FROM documents WHERE status='ready'")["c"],
-            "ffmpeg": bool(ingest.audio.ffmpeg_path())}
+            "ffmpeg": ingest.audio.has_ffmpeg()}
 
 
 def _space(sid):
-    s = db.one("SELECT * FROM spaces WHERE id=?", (sid,))
+    from . import tenantctx
+    s = db.one("SELECT * FROM spaces WHERE id=? AND tenant_id=?",
+               (sid, tenantctx.current()))
     if not s:
         raise HTTPException(404, "空间不存在")
     return s
@@ -159,8 +306,10 @@ def dashboard(space_id: str):
 
 @app.get("/api/spaces")
 def list_spaces():
+    from . import tenantctx
     out = []
-    for s in db.q("SELECT * FROM spaces ORDER BY created_at"):
+    for s in db.q("SELECT * FROM spaces WHERE tenant_id=? ORDER BY created_at",
+                  (tenantctx.current(),)):
         s["lib_count"] = db.one(
             "SELECT COUNT(*) c FROM libraries WHERE space_id=?",
             (s["id"],))["c"]
@@ -180,8 +329,10 @@ async def create_space(req: Request):
     if not name:
         raise HTTPException(400, "空间名必填")
     sid = db.new_id("sp-")
-    db.x("INSERT INTO spaces(id,name,description,created_at) VALUES(?,?,?,?)",
-         (sid, name, b.get("description", ""), db.now()))
+    from . import tenantctx
+    db.x("INSERT INTO spaces(id,name,description,tenant_id,created_at) "
+         "VALUES(?,?,?,?,?)",
+         (sid, name, b.get("description", ""), tenantctx.current(), db.now()))
     os.makedirs(os.path.join(config.SPACES, sid), exist_ok=True)
     evolution.render(sid)
     return {"id": sid, "name": name}
@@ -1001,13 +1152,40 @@ def qa_history(sid: str):
 
 # ────────────────────────── Static frontend ──────────────────────────
 
+def _login_required(request: Request):
+    try:
+        from .accounts import service as accounts
+        return accounts.enforced() and not accounts.user_from_request(request)
+    except Exception:
+        return False
+
+
+@app.get("/login")
+def login_page():
+    return FileResponse(os.path.join(WEB, "login.html"))
+
+
+@app.get("/welcome")
+def welcome_page():
+    return FileResponse(os.path.join(WEB, "welcome.html"))
+
+
+@app.get("/share/{token}")
+def share_page(token: str):
+    return FileResponse(os.path.join(WEB, "share.html"))
+
+
 @app.get("/")
-def index():
+def index(request: Request):
+    if _login_required(request):
+        return RedirectResponse("/login?next=/")
     return FileResponse(os.path.join(WEB, "index.html"))
 
 
 @app.get("/harness")
-def harness_page():
+def harness_page(request: Request):
+    if _login_required(request):
+        return RedirectResponse("/login?next=/harness")
     return FileResponse(os.path.join(WEB, "harness.html"))
 
 
@@ -1029,9 +1207,9 @@ def service_worker():
                         headers={"Service-Worker-Allowed": "/"})
 
 
-@app.get("/share/{token}")
-def share_page(token: str):
-    return FileResponse(os.path.join(WEB, "share.html"))
+@app.get("/observability")
+def observability_page():
+    return FileResponse(os.path.join(WEB, "dashboard.html"))
 
 
 @app.get("/artifact/{artifact_id}")
@@ -1050,6 +1228,18 @@ if os.environ.get("KNOWLENS_PLATFORM", "1") != "0":
     from .kbstore import api as kb_api, api_models, api_parsers
     from .harness import api as harness_api
     from .orchestrator import api as orchestrator_api
+    from .localfiles import api as localfiles_api
+    from .office import api as office_api
+    from .accounts import api as accounts_api
+    from .accounts import scim as accounts_scim
+    from .gateway import api as gateway_api
+    from .observability import api as observability_api
+    from .coding import api as coding_api, schema as coding_schema
+    from .delivery import api as delivery_api, schema as delivery_schema
+    from .desktop import api as desktop_api
+    from .ops import api as ops_api
+    from .security import api as security_api, schema as security_schema
+    from .pdf import api as pdf_api
     app.include_router(api_catalog.router)
     app.include_router(api_workflows.router)
     app.include_router(api_ops.router)
@@ -1058,11 +1248,23 @@ if os.environ.get("KNOWLENS_PLATFORM", "1") != "0":
     app.include_router(kb_api.router)
     app.include_router(harness_api.router)
     app.include_router(orchestrator_api.router)
+    app.include_router(localfiles_api.router)
+    app.include_router(office_api.router)
+    app.include_router(accounts_api.router)
+    app.include_router(accounts_scim.router)
+    app.include_router(gateway_api.router)
+    app.include_router(observability_api.router)
+    app.include_router(coding_api.router)
+    app.include_router(delivery_api.router)
+    app.include_router(desktop_api.router)
+    app.include_router(ops_api.router)
+    app.include_router(security_api.router)
+    app.include_router(pdf_api.router)
     app.include_router(api_parsers.router)
 
 
-def run():
-    import uvicorn
+def prepare():
+    """Initialize storage, migrations and schedulers once."""
     db.init()
     os.makedirs(config.DATA, exist_ok=True)
     privacy.seed()
@@ -1072,8 +1274,35 @@ def run():
         from .kbstore import migrate as kb_migrate
         from .kbstore import schema as kb_schema
         from .harness import events as harness_events
+        from .localfiles import schema as localfiles_schema
+        from .office import schema as office_schema
+        from .accounts import schema as accounts_schema
+        from .gateway import schema as gateway_schema, service as gateway_service
         from . import orchestrator
         pf_schema.init()
+        localfiles_schema.init()
+        office_schema.init()
+        accounts_schema.init()
+        try:
+            from . import pg
+            from .accounts import pg_sync
+            if pg.enabled():
+                pg_sync.sync_all()
+                from .ops import ha as ops_ha
+                if os.environ.get("KNOWLENS_HA_AUTORESTORE") == "1":
+                    try:
+                        ops_ha.restore()
+                    except Exception as exc:
+                        print("[ha] auto restore skipped:", exc)
+                ops_ha.ensure_loop()
+        except Exception as exc:
+            print("[pg] identity sync skipped:", exc)
+        gateway_schema.init()
+        security_schema.init()
+        coding_schema.init()
+        from .ops import schedule as ops_schedule
+        ops_schedule.ensure_thread()
+        gateway_service.seed_env()
         kb2_engine.init()
         kb_schema.init()
         harness_events.init()
@@ -1085,5 +1314,18 @@ def run():
                 print("kbstore migration skipped:", exc)
         pf_scheduler.start()
         orchestrator.init(start_triggers=True)
-    llm.init()
+        delivery_schema.init()
+        try:
+            from .delivery import engine as delivery_engine
+            delivery_engine.recover()
+        except Exception as exc:
+            print("[delivery] recover skipped:", exc)
+
+    # Model probing is lazy: it happens on the first model call, not at
+    # startup, so the desktop window can open without waiting for network.
+
+
+def run():
+    import uvicorn
+    prepare()
     uvicorn.run(app, host=config.HOST, port=config.PORT, log_level="warning")

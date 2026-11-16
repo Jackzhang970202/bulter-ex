@@ -24,6 +24,6 @@ VOLUME ["/data"]
 EXPOSE 8633
 
 HEALTHCHECK --interval=30s --timeout=5s --retries=3 \
-  CMD python -c "import urllib.request;urllib.request.urlopen('http://127.0.0.1:8633/api/status',timeout=4)" || exit 1
+  CMD python -c "import urllib.request;urllib.request.urlopen('http://127.0.0.1:8633/readyz',timeout=4)" || exit 1
 
 CMD ["python", "run.py"]

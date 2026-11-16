@@ -17,7 +17,15 @@ import shutil
 import subprocess
 import sys
 
-import pandas as pd
+class _LazyPandas:
+    """Defer the heavy pandas import until an Excel query actually runs."""
+
+    def __getattr__(self, name):
+        import pandas as _pd
+        return getattr(_pd, name)
+
+
+pd = _LazyPandas()
 
 from .. import config
 from . import context as pf_context

@@ -1,7 +1,14 @@
 # -*- coding: utf-8 -*-
 """HTTP surface for the task center."""
+import hashlib
+import re
+import secrets
+import time
+from datetime import datetime, timedelta
+
 from fastapi import APIRouter, Body, HTTPException, Request
 
+from .. import db
 from ..platform import auth, services
 from . import (connectors, documents, engine, projects, remote, tickets,
                triggers)
@@ -9,9 +16,39 @@ from . import (connectors, documents, engine, projects, remote, tickets,
 router = APIRouter(prefix="/api/orchestrator", tags=["orchestrator"])
 
 
+def _tenant(user):
+    return user.get("tenant_id") or "t_default"
+
+
+def _require_trigger(user, trigger_id):
+    row = triggers.get(trigger_id)
+    if not row or (row.get("tenant_id") or "t_default") != _tenant(user):
+        raise HTTPException(404, "触发器不存在")
+    return row
+
+
+def _require_connector(user, connector_id):
+    row = connectors.get(connector_id)
+    if not row or (row.get("tenant_id") or "t_default") != _tenant(user):
+        raise HTTPException(404, "连接器不存在")
+    return row
+
+
+def _require_channel(user, channel_id):
+    row = remote.get_channel(channel_id)
+    if not row or (row.get("tenant_id") or "t_default") != _tenant(user):
+        raise HTTPException(404, "通道不存在")
+    if row.get("owner_id") != user["id"] and not auth.can(user, "admin"):
+        raise HTTPException(404, "通道不存在")
+    return row
+
+
 def _require_project(user, project_id, role="viewer"):
-    if project_id and not projects.can(project_id, user["id"], role):
-        raise HTTPException(403, "没有该项目权限")
+    if project_id:
+        if not projects.get(project_id, _tenant(user)):
+            raise HTTPException(404, "项目不存在")
+        if not projects.can(project_id, user["id"], role):
+            raise HTTPException(403, "没有该项目权限")
 
 
 @router.get("/tickets")
@@ -20,10 +57,13 @@ def list_tickets(request: Request, status: str = "", limit: int = 100,
     user = auth.current_user(request)
     if project_id:
         _require_project(user, project_id, "viewer")
-        rows = tickets.list_tickets(status, limit, project_id)
+        rows = tickets.list_tickets(status, limit, project_id,
+                                    tenant_id=_tenant(user))
     else:
-        member_ids = {p["id"] for p in projects.list_projects(user["id"])}
-        rows = [t for t in tickets.list_tickets(status, 200)
+        member_ids = {p["id"] for p in
+                      projects.list_projects(user["id"], _tenant(user))}
+        rows = [t for t in tickets.list_tickets(status, 200,
+                                                tenant_id=_tenant(user))
                 if not t.get("user_id") or t["user_id"] == user["id"] or
                 t.get("project_id") in member_ids][:max(1, min(limit, 200))]
     return {"items": rows, "counts": tickets.counts(project_id)}
@@ -51,7 +91,7 @@ def create_ticket(request: Request, payload: dict = Body(default={})):
         file_ids=payload.get("file_ids") or [],
         project_id=project_id,
         workspace=payload.get("workspace") or "",
-        origin="manual")
+        tenant_id=_tenant(user), origin="manual")
     services.audit(user["id"], "orchestrator.ticket.create", ticket["id"],
                    ticket["title"])
     if payload.get("start", True):
@@ -70,12 +110,205 @@ def ticket_detail(request: Request, ticket_id: str):
 
 
 def _require_ticket(user, ticket_id, role="editor"):
-    ticket = tickets.get(ticket_id)
+    ticket = tickets.get(ticket_id, _tenant(user))
     if not ticket:
         raise HTTPException(404, "任务不存在")
     if ticket.get("project_id"):
         _require_project(user, ticket["project_id"], role)
     return ticket
+
+
+@router.get("/tickets/{ticket_id}/comments")
+def list_comments(request: Request, ticket_id: str):
+    user = auth.current_user(request)
+    _require_ticket(user, ticket_id, "viewer")
+    rows = db.q("SELECT * FROM orch_comments WHERE ticket_id=? "
+                "ORDER BY created_at, id", (ticket_id,))
+    return {"items": rows}
+
+
+@router.post("/tickets/{ticket_id}/comments")
+def add_comment(request: Request, ticket_id: str,
+                payload: dict = Body(default={})):
+    user = auth.current_user(request)
+    ticket = _require_ticket(user, ticket_id, "editor")
+    body = str(payload.get("body") or "").strip()
+    if not body:
+        raise HTTPException(400, "评论不能为空")
+    if len(body) > 5000:
+        raise HTTPException(400, "评论不能超过 5000 字")
+    comment_id = services.uid("cm_")
+    now = services.now()
+    db.x("INSERT INTO orch_comments(id,ticket_id,tenant_id,user_id,author,"
+         "body,created_at) VALUES(?,?,?,?,?,?,?)",
+         (comment_id, ticket_id, ticket.get("tenant_id") or _tenant(user),
+          user["id"], user.get("name") or user["id"], body, now))
+    services.audit(user["id"], "orchestrator.comment", ticket_id, comment_id)
+    for token in set(re.findall(r"@([\w一-龥.-]+)", body)):
+        target = db.one("SELECT * FROM pf_users WHERE lower(id)=lower(?) "
+                        "OR lower(name)=lower(?)", (token, token))
+        if target and target["id"] != user["id"]:
+            db.x("INSERT INTO orch_notifications(id,user_id,ticket_id,"
+                 "comment_id,kind,body,read_at,created_at) "
+                 "VALUES(?,?,?,?,?,?,?,?)",
+                 (services.uid("nt_"), target["id"], ticket_id, comment_id,
+                  "mention", body[:300], "", now))
+    return db.one("SELECT * FROM orch_comments WHERE id=?", (comment_id,))
+
+
+@router.get("/notifications")
+def list_notifications(request: Request, unread: str = "", limit: int = 50):
+    user = auth.current_user(request)
+    sql = ("SELECT n.*, t.title AS ticket_title FROM orch_notifications n "
+           "LEFT JOIN orch_tickets t ON t.id=n.ticket_id WHERE n.user_id=?")
+    if unread in ("1", "true"):
+        sql += " AND COALESCE(n.read_at,'')=''"
+    sql += " ORDER BY n.created_at DESC LIMIT ?"
+    rows = db.q(sql, (user["id"], max(1, min(int(limit or 50), 200))))
+    return {"items": rows, "unread": db.one(
+        "SELECT COUNT(*) c FROM orch_notifications WHERE user_id=? AND "
+        "COALESCE(read_at,'')=''", (user["id"],)).get("c", 0)}
+
+
+@router.post("/notifications/{notification_id}/read")
+def read_notification(request: Request, notification_id: str):
+    user = auth.current_user(request)
+    row = db.one("SELECT * FROM orch_notifications WHERE id=? AND user_id=?",
+                 (notification_id, user["id"]))
+    if not row:
+        raise HTTPException(404, "通知不存在")
+    db.x("UPDATE orch_notifications SET read_at=? WHERE id=?",
+         (services.now(), notification_id))
+    return {"ok": True}
+
+
+@router.post("/notifications/read-all")
+def read_all_notifications(request: Request):
+    user = auth.current_user(request)
+    db.x("UPDATE orch_notifications SET read_at=? WHERE user_id=? AND "
+         "COALESCE(read_at,'')=''", (services.now(), user["id"]))
+    return {"ok": True}
+
+
+@router.delete("/tickets/{ticket_id}/comments/{comment_id}")
+def delete_comment(request: Request, ticket_id: str, comment_id: str):
+    user = auth.current_user(request)
+    _require_ticket(user, ticket_id, "viewer")
+    row = db.one("SELECT * FROM orch_comments WHERE id=? AND ticket_id=?",
+                 (comment_id, ticket_id))
+    if not row:
+        raise HTTPException(404, "评论不存在")
+    if row["user_id"] != user["id"] and not auth.can(user, "admin"):
+        raise HTTPException(403, "只能删除自己的评论")
+    db.x("DELETE FROM orch_comments WHERE id=?", (comment_id,))
+    return {"ok": True}
+
+
+PRESENCE = {}
+
+
+def _token_hash(token):
+    return hashlib.sha256(str(token or "").encode("utf-8")).hexdigest()
+
+
+@router.get("/tickets/{ticket_id}/shares")
+def list_shares(request: Request, ticket_id: str):
+    user = auth.current_user(request)
+    _require_ticket(user, ticket_id, "viewer")
+    rows = db.q("SELECT id,created_by,expires_at,revoked_at,created_at "
+                "FROM orch_shares WHERE ticket_id=? ORDER BY created_at DESC",
+                (ticket_id,))
+    return {"items": rows}
+
+
+@router.post("/tickets/{ticket_id}/shares")
+def create_share(request: Request, ticket_id: str,
+                 payload: dict = Body(default={})):
+    user = auth.current_user(request)
+    _require_ticket(user, ticket_id, "editor")
+    try:
+        days = max(1, min(int(payload.get("days") or 7), 30))
+    except (TypeError, ValueError):
+        days = 7
+    token = secrets.token_urlsafe(32)
+    share_id = services.uid("shs_")
+    expires = (datetime.now() + timedelta(days=days)).strftime(
+        "%Y-%m-%d %H:%M:%S")
+    password_hash = ""
+    password = str(payload.get("password") or "")
+    if password:
+        from ..accounts import service as accounts_service
+        password_hash = accounts_service.hash_password(password)
+    db.x("INSERT INTO orch_shares(id,ticket_id,token_hash,created_by,"
+         "password_hash,expires_at,revoked_at,created_at) "
+         "VALUES(?,?,?,?,?,?,?,?)",
+         (share_id, ticket_id, _token_hash(token), user["id"], password_hash,
+          expires, "", services.now()))
+    services.audit(user["id"], "orchestrator.share", ticket_id, share_id)
+    return {"id": share_id, "token": token, "expires_at": expires,
+            "password_required": bool(password_hash),
+            "url": "/share/" + token}
+
+
+@router.delete("/tickets/{ticket_id}/shares/{share_id}")
+def revoke_share(request: Request, ticket_id: str, share_id: str):
+    user = auth.current_user(request)
+    _require_ticket(user, ticket_id, "editor")
+    row = db.one("SELECT * FROM orch_shares WHERE id=? AND ticket_id=?",
+                 (share_id, ticket_id))
+    if not row:
+        raise HTTPException(404, "分享不存在")
+    db.x("UPDATE orch_shares SET revoked_at=? WHERE id=?",
+         (services.now(), share_id))
+    return {"ok": True}
+
+
+@router.get("/share/{token}")
+def public_share(token: str, password: str = ""):
+    row = db.one("SELECT * FROM orch_shares WHERE token_hash=? AND "
+                 "COALESCE(revoked_at,'')=''", (_token_hash(token),))
+    if not row:
+        raise HTTPException(404, "分享不存在或已撤销")
+    if row.get("expires_at") and row["expires_at"] < services.now():
+        raise HTTPException(410, "分享已过期")
+    if row.get("password_hash"):
+        if not password:
+            raise HTTPException(401, "SHARE_PASSWORD_REQUIRED: 需要分享密码")
+        from ..accounts import service as accounts_service
+        if not accounts_service.verify_password(password,
+                                                row["password_hash"]):
+            raise HTTPException(403, "分享密码错误")
+    ticket = db.one("SELECT id,title,goal,status,progress,output,created_at,"
+                    "updated_at FROM orch_tickets WHERE id=?",
+                    (row["ticket_id"],))
+    comments = db.q("SELECT author,body,created_at FROM orch_comments "
+                    "WHERE ticket_id=? ORDER BY created_at",
+                    (row["ticket_id"],))
+    return {"ticket": ticket, "comments": comments,
+            "expires_at": row["expires_at"]}
+
+
+@router.post("/tickets/{ticket_id}/presence")
+def heartbeat(request: Request, ticket_id: str):
+    user = auth.current_user(request)
+    _require_ticket(user, ticket_id, "viewer")
+    PRESENCE.setdefault(ticket_id, {})[user["id"]] = {
+        "at": time.time(), "name": user.get("name") or user["id"]}
+    return {"ok": True}
+
+
+@router.get("/tickets/{ticket_id}/presence")
+def presence(request: Request, ticket_id: str):
+    user = auth.current_user(request)
+    _require_ticket(user, ticket_id, "viewer")
+    now = time.time()
+    users = []
+    for user_id, item in list(PRESENCE.get(ticket_id, {}).items()):
+        if now - item["at"] <= 60:
+            users.append({"user_id": user_id, "name": item["name"]})
+        else:
+            PRESENCE[ticket_id].pop(user_id, None)
+    return {"users": users}
 
 
 @router.post("/tickets/{ticket_id}/accept")
@@ -122,7 +355,7 @@ def reply_ticket(request: Request, ticket_id: str,
 @router.get("/projects")
 def list_projects(request: Request):
     user = auth.current_user(request)
-    return {"items": projects.list_projects(user["id"])}
+    return {"items": projects.list_projects(user["id"], _tenant(user))}
 
 
 @router.post("/projects")
@@ -131,7 +364,8 @@ def create_project(request: Request, payload: dict = Body(default={})):
     name = (payload.get("name") or "").strip()
     if not name:
         raise HTTPException(400, "项目名称不能为空")
-    row = projects.create(name, payload.get("description") or "", user["id"])
+    row = projects.create(name, payload.get("description") or "", user["id"],
+                          tenant_id=_tenant(user))
     services.audit(user["id"], "orchestrator.project.create", row["id"], name)
     return row
 
@@ -140,7 +374,7 @@ def create_project(request: Request, payload: dict = Body(default={})):
 def project_detail(request: Request, project_id: str):
     user = auth.current_user(request)
     _require_project(user, project_id, "viewer")
-    row = projects.get(project_id)
+    row = projects.get(project_id, _tenant(user))
     if not row:
         raise HTTPException(404, "项目不存在")
     return {"project": row, "members": projects.members(project_id),
@@ -151,7 +385,7 @@ def project_detail(request: Request, project_id: str):
 @router.delete("/projects/{project_id}")
 def delete_project(request: Request, project_id: str):
     user = auth.current_user(request)
-    if not projects.get(project_id):
+    if not projects.get(project_id, _tenant(user)):
         raise HTTPException(404, "项目不存在")
     _require_project(user, project_id, "owner")
     projects.delete(project_id)
@@ -211,8 +445,8 @@ def project_activity(request: Request, project_id: str, limit: int = 100):
 
 @router.get("/triggers")
 def list_triggers(request: Request):
-    auth.current_user(request)
-    return {"items": triggers.list_triggers()}
+    user = auth.current_user(request)
+    return {"items": triggers.list_triggers(_tenant(user))}
 
 
 @router.post("/triggers")
@@ -221,7 +455,11 @@ def create_trigger(request: Request, payload: dict = Body(default={})):
     kind = payload.get("kind") or "schedule"
     run_at = (payload.get("run_at") or "").strip()
     cron = (payload.get("cron") or "").strip()
-    if kind == "schedule" and not cron:
+    event_name = (payload.get("event_name") or "").strip()
+    if kind == "event":
+        if not event_name:
+            raise HTTPException(400, "事件触发器需要 event_name")
+    elif kind == "schedule" and not cron:
         raise HTTPException(400, "cron 不能为空")
     if kind == "once" and not run_at:
         raise HTTPException(400, "单次任务需要 run_at")
@@ -239,7 +477,8 @@ def create_trigger(request: Request, payload: dict = Body(default={})):
             enabled=payload.get("enabled", True),
             mode=payload.get("mode") or "craft",
             model=payload.get("model") or "",
-            kind=kind, run_at=run_at)
+            kind=kind, run_at=run_at, tenant_id=_tenant(user),
+            event_name=event_name)
     except ValueError as exc:
         raise HTTPException(400, f"cron 无效: {exc}")
     services.audit(user["id"], "orchestrator.trigger.create", row["id"],
@@ -250,7 +489,8 @@ def create_trigger(request: Request, payload: dict = Body(default={})):
 @router.patch("/triggers/{trigger_id}")
 def update_trigger(request: Request, trigger_id: str,
                    payload: dict = Body(default={})):
-    auth.current_user(request)
+    user = auth.current_user(request)
+    _require_trigger(user, trigger_id)
     row = triggers.update(trigger_id, **payload)
     if not row:
         raise HTTPException(404, "触发器不存在")
@@ -260,16 +500,27 @@ def update_trigger(request: Request, trigger_id: str,
 @router.delete("/triggers/{trigger_id}")
 def delete_trigger(request: Request, trigger_id: str):
     user = auth.current_user(request)
+    _require_trigger(user, trigger_id)
     triggers.delete(trigger_id)
     services.audit(user["id"], "orchestrator.trigger.delete", trigger_id, "")
     return {"ok": True}
 
 
+@router.post("/events/emit")
+def emit_event(request: Request, payload: dict = Body(default={})):
+    user = auth.current_user(request)
+    try:
+        return triggers.fire_event(payload.get("event") or "",
+                                   _tenant(user), payload.get("key") or "",
+                                   payload)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc))
+
+
 @router.get("/triggers/{trigger_id}/runs")
 def trigger_runs(request: Request, trigger_id: str, limit: int = 50):
-    auth.current_user(request)
-    if not triggers.get(trigger_id):
-        raise HTTPException(404, "触发器不存在")
+    user = auth.current_user(request)
+    _require_trigger(user, trigger_id)
     rows = [t for t in tickets.list_tickets(limit=200)
             if t.get("trigger_id") == trigger_id][:max(1, min(limit, 100))]
     return {"items": rows}
@@ -278,6 +529,7 @@ def trigger_runs(request: Request, trigger_id: str, limit: int = 50):
 @router.post("/triggers/{trigger_id}/run")
 def run_trigger(request: Request, trigger_id: str):
     user = auth.current_user(request)
+    _require_trigger(user, trigger_id)
     ticket = triggers.run_now(trigger_id)
     if not ticket:
         raise HTTPException(404, "触发器不存在")
@@ -288,8 +540,8 @@ def run_trigger(request: Request, trigger_id: str):
 
 @router.get("/connectors")
 def list_connectors(request: Request):
-    auth.current_user(request)
-    return {"items": connectors.list_connectors()}
+    user = auth.current_user(request)
+    return {"items": connectors.list_connectors(_tenant(user))}
 
 
 @router.post("/connectors")
@@ -297,7 +549,8 @@ def create_connector(request: Request, payload: dict = Body(default={})):
     user = auth.current_user(request)
     kind = payload.get("kind") or "webhook"
     doc_kinds = ("tencent_docs", "ima", "lexiang")
-    if kind not in ("webhook", "inapp", "wecom", "slack") + doc_kinds:
+    if kind not in ("webhook", "inapp", "wecom", "slack", "feishu",
+                    "dingtalk") + doc_kinds:
         raise HTTPException(400, "不支持的连接器类型")
     config = payload.get("config") or {}
     if kind in doc_kinds and not (config.get("list_url") or
@@ -307,7 +560,8 @@ def create_connector(request: Request, payload: dict = Body(default={})):
         raise HTTPException(400, "webhook 需要 url")
     row = connectors.create(payload.get("name") or kind, kind,
                             payload.get("config") or {},
-                            payload.get("enabled", True))
+                            payload.get("enabled", True),
+                            tenant_id=_tenant(user))
     services.audit(user["id"], "orchestrator.connector.create", row["id"],
                    row["name"])
     return row
@@ -316,6 +570,7 @@ def create_connector(request: Request, payload: dict = Body(default={})):
 @router.delete("/connectors/{connector_id}")
 def delete_connector(request: Request, connector_id: str):
     user = auth.current_user(request)
+    _require_connector(user, connector_id)
     connectors.delete(connector_id)
     services.audit(user["id"], "orchestrator.connector.delete", connector_id,
                    "")
@@ -325,9 +580,7 @@ def delete_connector(request: Request, connector_id: str):
 @router.post("/connectors/{connector_id}/test")
 def test_connector(request: Request, connector_id: str):
     user = auth.current_user(request)
-    connector = connectors.get(connector_id)
-    if not connector:
-        raise HTTPException(404, "连接器不存在")
+    connector = _require_connector(user, connector_id)
     try:
         result = connectors.test_connector(connector)
     except ValueError as exc:
@@ -340,9 +593,7 @@ def test_connector(request: Request, connector_id: str):
 def sync_connector(request: Request, connector_id: str,
                    payload: dict = Body(default={})):
     user = auth.current_user(request)
-    connector = connectors.get(connector_id)
-    if not connector:
-        raise HTTPException(404, "连接器不存在")
+    connector = _require_connector(user, connector_id)
     try:
         result = documents.sync(connector,
                                 int(payload.get("limit") or 20),
@@ -389,7 +640,7 @@ def create_remote_channel(request: Request, payload: dict = Body(default={})):
     row = remote.create_channel(
         payload.get("name") or kind, kind,
         payload.get("reply_url") or "", payload.get("secret") or "",
-        user["id"], payload.get("enabled", True))
+        user["id"], payload.get("enabled", True), tenant_id=_tenant(user))
     services.audit(user["id"], "orchestrator.remote.create", row["id"],
                    row["name"])
     return row
@@ -407,7 +658,9 @@ def delete_remote_channel(request: Request, channel_id: str):
 
 @router.get("/remote/messages")
 def remote_messages(request: Request, channel_id: str = "", limit: int = 100):
-    auth.current_user(request)
+    user = auth.current_user(request)
+    if channel_id:
+        _require_channel(user, channel_id)
     return {"items": remote.messages(channel_id, limit)}
 
 

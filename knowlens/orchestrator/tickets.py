@@ -26,15 +26,15 @@ def create(title, goal, user_id="", profile="worker", agent_id="",
            skill_ids=None, space_id="", kb_ids=None, connector_id="",
            trigger_id="", approval_mode="auto", origin="manual",
            origin_ref="", mode="craft", model="", file_ids=None,
-           project_id="", workspace=""):
+           project_id="", workspace="", tenant_id="t_default"):
     ticket_id = services.uid("tk_")
     now = services.now()
-    db.x("INSERT INTO orch_tickets(id,title,goal,user_id,status,profile,"
+    db.x("INSERT INTO orch_tickets(id,title,goal,tenant_id,user_id,status,profile,"
          "agent_id,skill_ids,space_id,kb_ids,file_ids,project_id,workspace,"
          "connector_id,trigger_id,approval_mode,mode,model,origin,origin_ref,"
-         "created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+         "created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
          (ticket_id, (title or goal or "未命名任务")[:160], goal or "",
-          user_id or "", "queued", profile or "worker", agent_id or "",
+          tenant_id or "t_default", user_id or "", "queued", profile or "worker", agent_id or "",
           services.jdump(skill_ids or []), space_id or "",
           services.jdump(kb_ids or []), services.jdump(file_ids or []),
           project_id or "", workspace or "", connector_id or "",
@@ -45,14 +45,20 @@ def create(title, goal, user_id="", profile="worker", agent_id="",
     return get(ticket_id)
 
 
-def get(ticket_id):
+def get(ticket_id, tenant_id=""):
+    if tenant_id:
+        return _decode(db.one("SELECT * FROM orch_tickets WHERE id=? AND "
+                              "tenant_id=?", (ticket_id, tenant_id)))
     return _decode(db.one("SELECT * FROM orch_tickets WHERE id=?",
                           (ticket_id,)))
 
 
-def list_tickets(status="", limit=50, project_id=""):
+def list_tickets(status="", limit=50, project_id="", tenant_id=""):
     sql = "SELECT * FROM orch_tickets WHERE 1=1 "
     args = []
+    if tenant_id:
+        sql += "AND tenant_id=? "
+        args.append(tenant_id)
     if project_id:
         sql += "AND project_id=? "
         args.append(project_id)

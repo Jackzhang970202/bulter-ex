@@ -151,11 +151,15 @@ def safe_join(root, relative):
 # ────────────────────────── handlers ──────────────────────────
 
 def _knowledge_search(args, ctx):
-    from .. import kb
+    from .. import kb, tenantctx
     from ..qa import candidate_docs
     space_id = ctx.get("space_id") or ""
     if not space_id:
         return {"error": "当前智能体未绑定知识空间"}
+    row = __import__("knowlens.db", fromlist=["db"]).one(
+        "SELECT tenant_id FROM spaces WHERE id=?", (space_id,))
+    if row and (row.get("tenant_id") or "t_default") != tenantctx.current():
+        return {"error": "知识空间不属于当前租户"}
     query = str(args.get("query") or "")
     top_k = max(1, min(int(args.get("top_k") or 4), 8))
     docs = candidate_docs(space_id, ctx.get("library_ids") or [], None)

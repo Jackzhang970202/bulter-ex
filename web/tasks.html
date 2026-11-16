@@ -7,7 +7,8 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%231f1e1b'/%3E%3Ctext x='16' y='22' font-size='16' text-anchor='middle' fill='%23f7f5f0' font-family='sans-serif'%3E%E9%89%B4%3C/text%3E%3C/svg%3E">
 <link rel="manifest" href="/manifest.webmanifest">
 <meta name="theme-color" content="#1f1e1b">
-<link rel="stylesheet" href="/static/tasks.css?v=20261111z4">
+<link rel="stylesheet" href="/static/vendor/xterm/xterm.css">
+<link rel="stylesheet" href="/static/tasks.css?v=20261113z28">
 </head>
 <body>
 <div id="app">
@@ -19,15 +20,23 @@
     <button class="new-task" id="btn-new">＋ 新建任务</button>
 
     <nav class="side-nav" id="side-nav">
+      <div class="nav-group">工作</div>
       <button class="nav-btn active" data-page="tasks" data-icon="▤">任务</button>
+      <button class="nav-btn" data-page="delivery" data-icon="◈">交付</button>
       <button class="nav-btn" data-page="projects" data-icon="◫">项目</button>
-      <button class="nav-btn" data-page="remote" data-icon="✆">助理</button>
+      <div class="nav-group">能力</div>
       <button class="nav-btn" data-page="skills" data-icon="✦">技能</button>
       <button class="nav-btn" data-page="library" data-icon="▥">资料库</button>
       <button class="nav-btn" data-page="connectors" data-icon="⚯">连接器</button>
       <button class="nav-btn" data-page="automation" data-icon="◷">自动化</button>
-      <button class="nav-btn" data-page="files" data-icon="▢">文件</button>
+      <button class="nav-btn" data-page="remote" data-icon="✆">助理</button>
+      <div class="nav-group">本机工具</div>
+      <button class="nav-btn" data-page="localfiles" data-icon="▣">本机工作区</button>
+      <button class="nav-btn" data-page="files" data-icon="▢">云端文件</button>
+      <button class="nav-btn" data-page="coding" data-icon="⌘">终端</button>
+      <div class="nav-group">其他</div>
       <button class="nav-btn" data-page="explore" data-icon="✧">探索</button>
+      <button class="nav-btn" data-page="settings" data-icon="⚙">设置</button>
     </nav>
 
     <div class="side-section" id="task-side">
@@ -56,6 +65,7 @@
     <div class="side-foot">
       <a href="/">← 工作台</a>
       <a href="/harness">运行记录 →</a>
+      <a href="/observability">监控 →</a>
     </div>
   </aside>
 
@@ -75,6 +85,9 @@
         </div>
       </div>
       <div class="spacer"></div>
+      <button class="icon-btn ghost-icon hidden" id="btn-delivery" title="发起交付">◈</button>
+      <button class="icon-btn ghost-icon hidden" id="btn-share" title="分享只读链接">⤴</button>
+      <button class="icon-btn ghost-icon hidden" id="btn-account" title="账户">●</button>
       <button class="icon-btn hidden" id="btn-retry">↻ 重试</button>
       <button class="icon-btn hidden" id="btn-accept">✓ 接受结果</button>
       <button class="icon-btn ghost-icon" id="btn-result" title="显示/隐藏结果面板">▥</button>
@@ -91,7 +104,7 @@
           <b>松手添加附件</b><span>文档、表格、图片都可以</span>
         </div>
         <div class="ctx-chips" id="ctx-chips"></div>
-        <textarea id="goal" rows="1" placeholder="描述你要交付的结果" autocomplete="off"></textarea>
+        <textarea id="goal" rows="1" placeholder="今天想做什么？@ 引用文件，/ 调用技能" autocomplete="off"></textarea>
         <div class="composer-bar">
           <div class="ctools">
             <button class="tool-btn round" id="c-plus" title="添加内容" aria-haspopup="menu" aria-expanded="false">＋</button>
@@ -101,6 +114,12 @@
               <button data-mode="craft" class="on" title="直接执行并交付结果">Craft</button>
               <button data-mode="plan" title="先给计划，确认后执行">Plan</button>
             </div>
+            <button class="tool-btn" id="c-workspace" aria-haspopup="menu" aria-expanded="false" title="选择任务要读写的工作目录">
+              <span class="tool-ico">▢</span><span class="tool-label" id="workspace-label">工作目录</span><span class="caret">⌄</span>
+            </button>
+            <button class="tool-btn" id="c-skills" aria-haspopup="menu" aria-expanded="false" title="为这次任务加载技能">
+              <span class="tool-ico">✦</span><span class="tool-label" id="skills-label">技能</span><span class="caret">⌄</span>
+            </button>
             <button class="tool-btn" id="c-model" aria-haspopup="menu" aria-expanded="false">
               <span class="tool-ico">◇</span><span class="tool-label" id="model-label">默认模型</span><span class="caret">⌄</span>
             </button>
@@ -143,18 +162,31 @@
           <div class="pop-foot">不选技能时，会按任务目标自动匹配。<a href="#" id="skill-manage">去技能页管理</a></div>
         </div>
         <div class="skill-pop hidden" id="ws-pop">
-          <div class="pop-head"><b>工作目录</b><span class="muted">文件读写都在这里</span></div>
+          <div class="pop-head"><b id="ws-title">工作目录</b><span class="muted">文件读写都在这里</span></div>
           <div id="ws-list" class="skill-picker"></div>
           <div class="row2" style="margin-top:8px">
             <input id="ws-name" placeholder="新建工作区名称">
             <button class="btn sm" id="ws-create">新建</button>
           </div>
           <div class="row2" style="margin-top:6px">
-            <button class="btn sm" id="ws-import">从本机导入文件夹</button>
+            <button class="btn sm" id="ws-grant">直接授权本机文件夹</button>
+            <button class="btn sm ghost" id="ws-import">复制到工作区</button>
+          </div>
+          <div class="row2" style="margin-top:6px">
             <button class="btn sm ghost" id="ws-auto">使用自动工作区</button>
           </div>
-          <input type="file" id="ws-files" webkitdirectory multiple hidden>
-          <div class="pop-foot">导入会把本机文件夹复制到服务端工作区。</div>
+          <div class="ws-tree hidden" id="ws-tree">
+            <div class="ws-tree-head"><b>项目文件</b><span class="muted">点击文件引用到输入框</span></div>
+            <div class="ws-tree-body" id="ws-tree-body"></div>
+          </div>
+          <input type="file" id="ws-files-input" webkitdirectory multiple hidden>
+          <div class="pop-foot">直接授权后读写本机原目录；复制导入会把文件复制到服务端工作区。</div>
+        </div>
+
+        <div class="skill-pop mention-pop hidden" id="mention-pop">
+          <div class="pop-head"><b>引用与命令</b><span class="muted" id="mention-hint">@ 文件 · / 技能</span></div>
+          <div id="mention-list" class="mention-list"></div>
+          <div class="pop-foot"><kbd>↑</kbd><kbd>↓</kbd> 选择 <kbd>Enter</kbd> 确认 <kbd>Esc</kbd> 关闭</div>
         </div>
 
         <input type="file" id="attach-input" multiple hidden>
@@ -170,6 +202,7 @@
         <button data-rtab="files">全部文件<span class="tab-n" id="n-files"></span></button>
         <button data-rtab="diff">变更<span class="tab-n" id="n-diff"></span></button>
         <button data-rtab="preview">预览</button>
+        <button data-rtab="comments">评论<span class="tab-n" id="n-comments"></span></button>
       </div>
       <button class="icon-btn" id="result-close">×</button>
     </div>
@@ -179,12 +212,20 @@
         <div id="artifact-list"></div>
       </div>
       <div class="rpanel hidden" data-rpanel="files">
-        <div class="section-title">工作区文件</div>
+        <div class="section-title" id="workspace-title">工作区文件</div>
         <div id="workspace-list"></div>
       </div>
       <div class="rpanel hidden" data-rpanel="diff">
         <div class="section-title">变更</div>
         <div id="diff-list" class="muted">本任务没有记录文件变更。</div>
+      </div>
+      <div class="rpanel hidden" data-rpanel="comments">
+        <div class="section-title">任务评论</div>
+        <div id="comment-list"></div>
+        <div class="row2" style="margin-top:8px">
+          <input id="comment-input" placeholder="写评论，Enter 发送" autocomplete="off">
+          <button class="btn sm primary" id="comment-send">发送</button>
+        </div>
       </div>
       <div class="rpanel hidden" data-rpanel="preview">
         <div class="preview-head">
@@ -211,6 +252,26 @@
 
 <div id="toasts" class="toasts" aria-live="polite"></div>
 
+<div id="auth-gate" class="auth-gate hidden">
+  <div class="auth-card">
+    <div class="brand" style="padding:0 0 10px">
+      <span class="mark">✳</span>
+      <div><b>KnowLens</b><small>数字员工 · 本地工作站</small></div>
+    </div>
+    <h2 id="auth-title">登录</h2>
+    <p id="auth-sub" class="muted">使用你的账号进入工作台</p>
+    <label><span id="auth-ident-label">账号或邮箱</span><input id="auth-ident" autocomplete="username" placeholder="admin@knowlens.local"></label>
+    <label id="auth-name-wrap" class="hidden">管理员名称<input id="auth-name" placeholder="你的名字"></label>
+    <label>密码<input id="auth-password" type="password" autocomplete="current-password" placeholder="至少 8 位"></label>
+    <label id="auth-code-wrap" class="hidden">动态验证码<input id="auth-code" inputmode="numeric" autocomplete="one-time-code" placeholder="6 位数字"></label>
+    <div id="auth-error" class="auth-error"></div>
+    <div class="auth-actions">
+      <button class="btn primary w100" id="auth-submit">登录</button>
+    </div>
+    <div class="auth-foot muted" id="auth-foot">首次使用会初始化本机管理员，不会上传密码。</div>
+  </div>
+</div>
+
 <div id="dialog" class="dialog hidden" role="dialog" aria-modal="true">
   <div class="dialog-card">
     <b id="dialog-title"></b>
@@ -231,6 +292,8 @@
 </div>
 
 <script src="/static/vendor/marked.min.js"></script>
-<script src="/static/tasks.js?v=20261111z4"></script>
+<script src="/static/vendor/xterm/xterm.js"></script>
+<script src="/static/vendor/xterm/xterm-addon-fit.js"></script>
+<script src="/static/tasks.js?v=20261113z28"></script>
 </body>
 </html>

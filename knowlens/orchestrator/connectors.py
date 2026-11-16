@@ -19,13 +19,14 @@ def _decode(row):
     return row
 
 
-def create(name, kind="webhook", config=None, enabled=True):
+def create(name, kind="webhook", config=None, enabled=True,
+           tenant_id="t_default"):
     connector_id = services.uid("cn_")
-    db.x("INSERT INTO orch_connectors(id,name,kind,config,enabled,created_at) "
-         "VALUES(?,?,?,?,?,?)",
+    db.x("INSERT INTO orch_connectors(id,name,kind,tenant_id,config,enabled,"
+         "created_at) VALUES(?,?,?,?,?,?,?)",
          (connector_id, name or kind, kind or "webhook",
-          services.jdump(config or {}), 1 if enabled else 0,
-          services.now()))
+          tenant_id or "t_default", services.jdump(config or {}),
+          1 if enabled else 0, services.now()))
     return get(connector_id)
 
 
@@ -34,8 +35,12 @@ def get(connector_id):
                           (connector_id,)))
 
 
-def list_connectors():
-    rows = db.q("SELECT * FROM orch_connectors ORDER BY created_at DESC")
+def list_connectors(tenant_id=None):
+    if tenant_id:
+        rows = db.q("SELECT * FROM orch_connectors WHERE tenant_id=? "
+                    "ORDER BY created_at DESC", (tenant_id,))
+    else:
+        rows = db.q("SELECT * FROM orch_connectors ORDER BY created_at DESC")
     return [_decode(r) for r in rows]
 
 
@@ -90,6 +95,8 @@ def dispatch(outbox_id):
                 ok = _post_simple(connector, payload, "wecom")
             elif connector["kind"] == "slack":
                 ok = _post_simple(connector, payload, "slack")
+            elif connector["kind"] in ("feishu", "dingtalk"):
+                ok = _post_simple(connector, payload, connector["kind"])
             else:
                 raise ValueError(f"未知连接器类型: {connector['kind']}")
             if ok:
@@ -116,11 +123,30 @@ def _post_simple(connector, payload, kind):
     if not url or not pf_tools.safe_url(url):
         raise ValueError("webhook URL 缺失或不允许访问")
     text = (payload.get("title") or "任务") + "\n" + \
-           (payload.get("output") or payload.get("error") or "")
-    if kind == "wecom":
+           (payload.get("output") or payload.get("error") or payload.get(
+               "text") or "")
+    secret = str(config.get("secret") or "")
+    body = {"text": text[:3000]}
+    if kind in ("wecom", "dingtalk"):
         body = {"msgtype": "text", "text": {"content": text[:2000]}}
-    else:
-        body = {"text": text[:3000]}
+        if kind == "dingtalk" and secret:
+            import base64
+            stamp = str(int(time.time() * 1000))
+            sign = base64.b64encode(hmac.new(
+                secret.encode("utf-8"),
+                ("%s\n%s" % (stamp, secret)).encode("utf-8"),
+                hashlib.sha256).digest()).decode()
+            sep = "&" if "?" in url else "?"
+            url = url + sep + "timestamp=" + stamp + "&sign=" + sign
+    elif kind == "feishu":
+        body = {"msg_type": "text", "content": {"text": text[:3000]}}
+        if secret:
+            import base64
+            stamp = str(int(time.time()))
+            body["timestamp"] = stamp
+            body["sign"] = base64.b64encode(hmac.new(
+                ("%s\n%s" % (stamp, secret)).encode("utf-8"), b"",
+                hashlib.sha256).digest()).decode()
     resp = requests.post(url, json=body, timeout=20,
                          allow_redirects=False)
     return 200 <= resp.status_code < 300
@@ -152,7 +178,7 @@ def test_connector(connector):
         return {"ok": True}
     if connector["kind"] == "webhook":
         return {"ok": _post_webhook(connector, payload)}
-    if connector["kind"] in ("wecom", "slack"):
+    if connector["kind"] in ("wecom", "slack", "feishu", "dingtalk"):
         return {"ok": _post_simple(connector, payload, connector["kind"])}
     raise ValueError("文档源不支持测试，请使用“同步文档”")
 

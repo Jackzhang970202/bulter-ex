@@ -81,6 +81,83 @@ NATIVE_EXTRA_TOOLS = [
          "input": {"type": "string"}},
          "required": ["workflow_id", "input"], "additionalProperties": False},
      "risk": "external"},
+    {"name": "local_grants",
+     "description": "列出用户已授权的本地文件夹（grant_id 与路径）。",
+     "parameters": {"type": "object", "properties": {},
+                    "additionalProperties": False},
+     "risk": "read"},
+    {"name": "local_list",
+     "description": "列出本地授权目录中的文件。",
+     "parameters": {"type": "object", "properties": {
+         "grant_id": {"type": "string"},
+         "path": {"type": "string"},
+         "depth": {"type": "integer"}},
+         "required": ["grant_id"], "additionalProperties": False},
+     "risk": "read"},
+    {"name": "local_read",
+     "description": "读取本地授权目录中的文件（文本或 base64）。",
+     "parameters": {"type": "object", "properties": {
+         "grant_id": {"type": "string"},
+         "path": {"type": "string"}},
+         "required": ["grant_id", "path"], "additionalProperties": False},
+     "risk": "read"},
+    {"name": "local_write",
+     "description": "写入本地授权目录中的文件；expected_hash 用于冲突检测。",
+     "parameters": {"type": "object", "properties": {
+         "grant_id": {"type": "string"},
+         "path": {"type": "string"},
+         "content": {"type": "string"},
+         "encoding": {"type": "string"},
+         "expected_hash": {"type": "string"}},
+         "required": ["grant_id", "path", "content"],
+         "additionalProperties": False},
+     "risk": "write"},
+    {"name": "office_open",
+     "description": "打开本地授权目录中的 Office 文档（docx/xlsx/pptx），返回 doc_id 和预览。",
+     "parameters": {"type": "object", "properties": {
+         "grant_id": {"type": "string"},
+         "path": {"type": "string"}},
+         "required": ["grant_id", "path"], "additionalProperties": False},
+     "risk": "read"},
+    {"name": "office_edit",
+     "description": ("为 Office 文档创建变更集并预览，不直接写文件；"
+                     "支持 replace_text/set_paragraph/append_paragraph/"
+                     "set_cell/set_shape_text。确认后必须调用 office_commit。"),
+     "parameters": {"type": "object", "properties": {
+         "doc_id": {"type": "string"},
+         "ops": {"type": "array", "items": {"type": "object"}}},
+         "required": ["doc_id", "ops"], "additionalProperties": False},
+     "risk": "write"},
+    {"name": "office_commit",
+     "description": ("提交 Office 变更集并保存到磁盘；成功后不要重复编辑，"
+                     "直接汇报结果。expected_hash 用于冲突检测。"),
+     "parameters": {"type": "object", "properties": {
+         "doc_id": {"type": "string"},
+         "changeset_id": {"type": "string"},
+         "expected_hash": {"type": "string"},
+         "ops": {"type": "array", "items": {"type": "integer"},
+                 "description": "只接受这些变更序号（从 0 开始）；省略则全部接受"}},
+         "required": ["doc_id", "changeset_id"],
+         "additionalProperties": False},
+     "risk": "write"},
+    {"name": "code_run",
+     "description": ("在用户授权的代码目录中运行白名单命令（测试/构建/解释器/"
+                     "git），默认需要人工批准；不会启动 shell。"),
+     "parameters": {"type": "object", "properties": {
+         "grant_id": {"type": "string"},
+         "command": {"type": "string"},
+         "cwd": {"type": "string"},
+         "timeout": {"type": "integer"}},
+         "required": ["grant_id", "command"], "additionalProperties": False},
+     "risk": "danger"},
+    {"name": "code_git",
+     "description": "在授权代码目录执行 Git 只读/常规操作（status/diff/log/add/commit）。",
+     "parameters": {"type": "object", "properties": {
+         "grant_id": {"type": "string"},
+         "args": {"type": "array", "items": {"type": "string"}},
+         "cwd": {"type": "string"}},
+         "required": ["grant_id", "args"], "additionalProperties": False},
+     "risk": "danger"},
 ]
 
 # Workspace-confined file tools implemented natively by the harness.
@@ -146,6 +223,59 @@ NATIVE_SCHEMAS = [
      "description": "按名称加载技能的完整说明，再按说明执行。",
      "parameters": {"type": "object", "properties": {
          "name": {"type": "string"}}, "required": ["name"]}},
+    {"name": "code_engine",
+     "description": ("在授权目录调用本机已安装的外部编码引擎"
+                     "（claude/codex/aider/cursor-agent/omp），提示词走 stdin；"
+                     "需要人工批准。"),
+     "parameters": {"type": "object", "properties": {
+         "grant_id": {"type": "string"},
+         "engine": {"type": "string"},
+         "prompt": {"type": "string"},
+         "cwd": {"type": "string"},
+         "timeout": {"type": "integer"}},
+         "required": ["grant_id", "engine", "prompt"],
+         "additionalProperties": False},
+     "risk": "danger"},
+    {"name": "parallel_agents",
+     "description": ("并行调用多个已发布智能体，返回每个子任务的结果；"
+                     "失败逐项隔离，总 token 预算默认 20 万。"),
+     "parameters": {"type": "object", "properties": {
+         "tasks": {"type": "array", "items": {"type": "object"}},
+         "budget_tokens": {"type": "integer"},
+         "max_workers": {"type": "integer"}},
+         "required": ["tasks"], "additionalProperties": False},
+     "risk": "danger"},
+    {"name": "code_review",
+     "description": ("审查授权目录中未提交的 Git 变更：新增/删除行、"
+                     "疑似密钥、eval/exec、shell=True、SQL 拼接、TODO。"),
+     "parameters": {"type": "object", "properties": {
+         "grant_id": {"type": "string"},
+         "cwd": {"type": "string"}},
+         "required": ["grant_id"], "additionalProperties": False},
+     "risk": "read"},
+    {"name": "pdf_ops",
+     "description": ("PDF 页面操作：info 查看页数；merge 合并；split 按页拆分；"
+                     "rotate 旋转；delete 删页。路径必须在授权目录内。"),
+     "parameters": {"type": "object", "properties": {
+         "op": {"type": "string",
+                "enum": ["info", "merge", "split", "rotate", "delete", "ocr"]},
+         "grant_id": {"type": "string"},
+         "path": {"type": "string"},
+         "paths": {"type": "array", "items": {"type": "string"}},
+         "pages": {"type": "string", "description": "如 1-3,5"},
+         "degrees": {"type": "integer"},
+         "output": {"type": "string"}},
+         "required": ["op", "grant_id"], "additionalProperties": False},
+     "risk": "write"},
+    {"name": "skill_run",
+     "description": ("执行已安装的可执行技能（http/mcp/script）。"
+                     "prompt 类型请先用 skill 读取说明。需要人工批准。"),
+     "parameters": {"type": "object", "properties": {
+         "name": {"type": "string"},
+         "input": {"type": "string"},
+         "context": {"type": "string"}},
+         "required": ["name"], "additionalProperties": False},
+     "risk": "danger"},
     {"name": "session_events",
      "description": "读取当前会话最近的事件（排障/回看用）。",
      "parameters": {"type": "object", "properties": {
@@ -164,9 +294,10 @@ for name, risk in CURATED.items():
                        or {"type": "object", "properties": {}}},
             "risk": risk, "handler": entry.get("handler")}
 for schema in NATIVE_SCHEMAS:
-    SPECS[schema["name"]] = {"schema": schema, "handler": None,
-                             "risk": "read" if schema["name"] != "plan_write"
-                             else "write"}
+    SPECS[schema["name"]] = {
+        "schema": schema, "handler": None,
+        "risk": schema.get("risk") or
+                ("write" if schema["name"] == "plan_write" else "read")}
 for entry in NATIVE_FILE_TOOLS + NATIVE_EXTRA_TOOLS:
     SPECS[entry["name"]] = {"schema": {
         "name": entry["name"], "description": entry["description"],
@@ -410,6 +541,89 @@ def execute(session_id, name, args, ctx=None):
         if not rows:
             return {"error": "技能不存在或未安装"}, None
         return {"name": rows[0]["name"], "content": rows[0]["content"]}, None
+    if name == "skill_run":
+        key = str(args.get("name") or "").strip()
+        row = db.one("SELECT * FROM pf_skills WHERE id=? OR "
+                     "lower(name)=lower(?)", (key, key))
+        if not row or not row.get("enabled"):
+            return {"error": "技能不存在或未启用"}, None
+        if (row.get("kind") or "prompt") == "prompt":
+            return {"error": "prompt 技能请用 skill 工具加载说明"}, None
+        result = pf_skills.execute(row, str(args.get("input") or ""),
+                                   str(args.get("context") or "")[:4000])
+        output = result.get("output")
+        if isinstance(output, str) and len(output) > MAX_INLINE_OUTPUT:
+            result["output"] = output[:MAX_INLINE_OUTPUT] + "\n…(已截断)"
+        result["name"] = row.get("name")
+        result["skill_id"] = row.get("id")
+        return result, None
+    if name == "code_engine":
+        from ..coding import engine as engine_service
+        try:
+            return engine_service.run(
+                str(args.get("grant_id") or ""),
+                (ctx or {}).get("user_id") or "",
+                str(args.get("engine") or ""),
+                str(args.get("prompt") or ""),
+                str(args.get("cwd") or ""),
+                int(args.get("timeout") or 300)), None
+        except engine_service.EngineError as exc:
+            return {"error": f"{exc.code}: {exc.message}"}, None
+    if name == "parallel_agents":
+        from ..platform import parallel
+        try:
+            return parallel.run_tasks(
+                args.get("tasks") or [], (ctx or {}).get("user_id") or "",
+                int(args.get("max_workers") or 4),
+                int(args.get("budget_tokens") or 200000)), None
+        except ValueError as exc:
+            return {"error": str(exc)}, None
+    if name == "code_review":
+        from ..coding import review as review_service
+        from ..coding import service as coding_service
+        try:
+            return review_service.review(
+                str(args.get("grant_id") or ""),
+                (ctx or {}).get("user_id") or "",
+                str(args.get("cwd") or "")), None
+        except coding_service.CodingError as exc:
+            return {"error": f"{exc.code}: {exc.message}"}, None
+    if name == "pdf_ops":
+        from ..pdf import service as pdf_service
+        grant_id = str(args.get("grant_id") or "")
+        user_id = (ctx or {}).get("user_id") or ""
+        op = str(args.get("op") or "")
+        try:
+            if op == "info":
+                return pdf_service.info(grant_id, user_id,
+                                        str(args.get("path") or "")), None
+            if op == "merge":
+                return pdf_service.merge(grant_id, user_id,
+                                         args.get("paths") or [],
+                                         str(args.get("output") or "")), None
+            if op == "split":
+                return pdf_service.split(grant_id, user_id,
+                                         str(args.get("path") or ""),
+                                         str(args.get("pages") or "1"),
+                                         str(args.get("output") or "")), None
+            if op == "rotate":
+                return pdf_service.rotate(grant_id, user_id,
+                                          str(args.get("path") or ""),
+                                          str(args.get("pages") or "1"),
+                                          int(args.get("degrees") or 90),
+                                          str(args.get("output") or "")), None
+            if op == "ocr":
+                return pdf_service.ocr(grant_id, user_id,
+                                       str(args.get("path") or ""),
+                                       str(args.get("pages") or "")), None
+            if op == "delete":
+                return pdf_service.delete_pages(
+                    grant_id, user_id, str(args.get("path") or ""),
+                    str(args.get("pages") or ""),
+                    str(args.get("output") or "")), None
+            return {"error": "未知 PDF 操作"}, None
+        except pdf_service.PdfError as exc:
+            return {"error": f"{exc.code}: {exc.message}"}, None
     if name == "session_events":
         rows = events.list_events(session_id,
                                   int(args.get("after_seq") or 0),
@@ -432,6 +646,67 @@ def execute(session_id, name, args, ctx=None):
         return llm_client.health(), None
     if name == "ask_user":
         return {"error": "ask_user 需要在运行循环中执行"}, None
+    if name in ("code_run", "code_git"):
+        from ..coding import service as coding_service
+        user_id = (ctx or {}).get("user_id") or ""
+        try:
+            if name == "code_run":
+                return coding_service.run(
+                    str(args.get("grant_id") or ""), user_id,
+                    str(args.get("command") or ""),
+                    str(args.get("cwd") or ""),
+                    int(args.get("timeout") or 120)), None
+            return coding_service.git(
+                str(args.get("grant_id") or ""), user_id,
+                args.get("args") or ["status"],
+                str(args.get("cwd") or "")), None
+        except coding_service.CodingError as exc:
+            return {"error": f"{exc.code}: {exc.message}"}, None
+    if name in ("local_grants", "local_list", "local_read", "local_write",
+                "office_open", "office_edit", "office_commit"):
+        from ..localfiles import service as local_service
+        from ..office import service as office_service
+        user_id = (ctx or {}).get("user_id") or ""
+        try:
+            if name == "local_grants":
+                return local_service.list_grants(user_id), None
+            if name == "local_list":
+                return local_service.list_dir(
+                    str(args.get("grant_id") or ""), user_id,
+                    str(args.get("path") or ""),
+                    int(args.get("depth") or 1)), None
+            if name == "local_read":
+                return local_service.read_file(
+                    str(args.get("grant_id") or ""), user_id,
+                    str(args.get("path") or "")), None
+            if name == "local_write":
+                return local_service.write_file(
+                    str(args.get("grant_id") or ""), user_id,
+                    str(args.get("path") or ""),
+                    args.get("content") or "",
+                    str(args.get("encoding") or "text"),
+                    str(args.get("expected_hash") or ""),
+                    "agent"), None
+            if name == "office_open":
+                return office_service.open_document(
+                    user_id, str(args.get("grant_id") or ""),
+                    str(args.get("path") or "")), None
+            if name == "office_edit":
+                result = office_service.create_changeset(
+                    str(args.get("doc_id") or ""), user_id,
+                    args.get("ops") or [], True)
+                if result.get("preview"):
+                    result["preview"] = result["preview"][:6000]
+                return result, None
+            if name == "office_commit":
+                return office_service.commit_changeset(
+                    str(args.get("doc_id") or ""), user_id,
+                    str(args.get("changeset_id") or ""),
+                    str(args.get("expected_hash") or ""),
+                    args.get("ops")), None
+        except (local_service.LocalFileError,
+                office_service.OfficeError) as exc:
+            return {"error": f"{exc.code}: {exc.message}"}, None
     if name == "office_write":
         try:
             result = _office_write(session_id, args)

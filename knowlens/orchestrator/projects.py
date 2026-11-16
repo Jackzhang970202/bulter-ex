@@ -6,31 +6,41 @@ from ..platform import services
 ROLE_RANK = {"viewer": 1, "editor": 2, "owner": 3}
 
 
-def create(name, description="", owner_id="u_admin"):
+def create(name, description="", owner_id="u_admin", tenant_id="t_default"):
     project_id = services.uid("pj_")
-    db.x("INSERT INTO orch_projects(id,name,description,created_at) "
-         "VALUES(?,?,?,?)",
+    db.x("INSERT INTO orch_projects(id,name,description,tenant_id,created_at) "
+         "VALUES(?,?,?,?,?)",
          (project_id, (name or "未命名项目")[:120], description or "",
-          services.now()))
+          tenant_id or "t_default", services.now()))
     add_member(project_id, owner_id or "u_admin", "owner")
     log(project_id, owner_id or "u_admin", "project/created",
         {"name": name})
     return get(project_id)
 
 
-def get(project_id):
+def get(project_id, tenant_id=""):
+    if tenant_id:
+        return db.one("SELECT * FROM orch_projects WHERE id=? AND tenant_id=?",
+                      (project_id, tenant_id))
     return db.one("SELECT * FROM orch_projects WHERE id=?", (project_id,))
 
 
-def list_projects(user_id=""):
+def list_projects(user_id="", tenant_id=""):
     if user_id:
-        rows = db.q(
-            "SELECT p.*, m.role AS my_role FROM orch_projects p "
-            "JOIN orch_project_members m ON m.project_id=p.id "
-            "WHERE m.user_id=? ORDER BY p.created_at DESC", (user_id,))
+        sql = ("SELECT p.*, m.role AS my_role FROM orch_projects p "
+               "JOIN orch_project_members m ON m.project_id=p.id "
+               "WHERE m.user_id=?")
+        args = [user_id]
+        if tenant_id:
+            sql += " AND p.tenant_id=?"
+            args.append(tenant_id)
+        sql += " ORDER BY p.created_at DESC"
+        rows = db.q(sql, tuple(args))
     else:
         rows = db.q("SELECT p.* FROM orch_projects p "
-                    "ORDER BY p.created_at DESC")
+                    + ("WHERE p.tenant_id=? " if tenant_id else "")
+                    + "ORDER BY p.created_at DESC",
+                    (tenant_id,) if tenant_id else ())
     for row in rows:
         row["ticket_count"] = db.one(
             "SELECT COUNT(*) c FROM orch_tickets WHERE project_id=?",
@@ -69,6 +79,12 @@ def add_member(project_id, user_id, role="editor", actor_id=""):
         raise ValueError("角色必须是 owner/editor/viewer")
     if not db.one("SELECT id FROM pf_users WHERE id=?", (user_id,)):
         raise ValueError("用户不存在")
+    project = get(project_id)
+    tenant = (project or {}).get("tenant_id") or "t_default"
+    member = db.one("SELECT id FROM auth_memberships WHERE user_id=? AND "
+                    "tenant_id=? AND status='active'", (user_id, tenant))
+    if not member:
+        raise ValueError("用户不属于该项目所在空间")
     existing = db.one("SELECT * FROM orch_project_members WHERE project_id=? "
                       "AND user_id=?", (project_id, user_id))
     if existing:

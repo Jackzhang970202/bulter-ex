@@ -13,7 +13,7 @@ import urllib.parse
 
 import requests
 
-from .. import config, db
+from .. import config, db, tenantctx
 from . import services, tools
 
 CATALOG_PATH = os.path.join(config.ROOT, "catalog", "open_skills.json")
@@ -264,14 +264,14 @@ def install(catalog_id, user_id=""):
     package_dir = os.path.join(SKILLS_ROOT, sid) if files else ""
     db.x("INSERT INTO pf_skills(id,catalog_id,name,title,description,category,"
          "kind,source_url,license,content,config,files,package_dir,enabled,"
-         "version,installs,created_at,updated_at) "
-         "VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+         "version,installs,created_at,updated_at,tenant_id) "
+         "VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
          (sid, catalog_id, row.get("name") or "", row.get("title") or "",
           row.get("description") or "", row.get("category") or "general",
           row.get("kind") or "prompt", row.get("source_url") or "",
           row.get("license") or "", _clean_body(body), "{}",
           services.jdump(files), package_dir, 1,
-          row.get("repo") or "", 1, now, now))
+          row.get("repo") or "", 1, now, now, tenantctx.current()))
     services.audit(user_id, "skill.install", sid, catalog_id)
     return db.one("SELECT * FROM pf_skills WHERE id=?", (sid,)), ""
 
@@ -301,7 +301,7 @@ def create_custom(payload, user_id=""):
     if not name:
         return None, "技能名称不能为空"
     kind = payload.get("kind") or "prompt"
-    if kind not in ("prompt", "http", "script", "mcp"):
+    if kind not in ("prompt", "http", "script", "mcp", "mcp_stdio"):
         return None, "不支持的技能类型"
     content = (payload.get("content") or "").strip()
     if kind == "prompt" and not content:
@@ -310,14 +310,106 @@ def create_custom(payload, user_id=""):
     now = services.now()
     db.x("INSERT INTO pf_skills(id,catalog_id,name,title,description,category,"
          "kind,source_url,license,content,config,enabled,version,installs,"
-         "created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+         "created_at,updated_at,tenant_id) "
+         "VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
          (sid, "", name, payload.get("title") or name,
           payload.get("description") or "", payload.get("category") or "custom",
           kind, payload.get("source_url") or "", "custom", content,
           services.jdump(payload.get("config") or {}),
           0 if payload.get("enabled") is False else 1,
-          payload.get("version") or "1.0", 0, now, now))
+          payload.get("version") or "1.0", 0, now, now,
+          tenantctx.current()))
     services.audit(user_id, "skill.create", sid, name)
+    return db.one("SELECT * FROM pf_skills WHERE id=?", (sid,)), ""
+
+
+MAX_PACKAGE = 5 * 1024 * 1024
+MAX_PACKAGE_FILES = 200
+MAX_UNPACKED = 20 * 1024 * 1024
+
+
+def import_package(data, filename="", user_id=""):
+    """Import a user-authored skill zip containing SKILL.md and assets."""
+    import hashlib
+    import io
+    import zipfile
+    if not data:
+        return None, "技能包为空"
+    if len(data) > MAX_PACKAGE:
+        return None, "技能包不能超过 5MB"
+    try:
+        zf = zipfile.ZipFile(io.BytesIO(data))
+    except zipfile.BadZipFile:
+        return None, "不是有效的 zip 文件"
+    infos = [info for info in zf.infolist() if not info.is_dir()]
+    if not infos:
+        return None, "技能包为空"
+    if len(infos) > MAX_PACKAGE_FILES:
+        return None, "技能包文件数过多"
+    if sum(info.file_size for info in infos) > MAX_UNPACKED:
+        return None, "技能包解压后过大"
+    names = [info.filename.replace("\\", "/") for info in infos]
+    for name in names:
+        if name.startswith("/") or ".." in name.split("/") or ":" in name:
+            return None, "技能包包含非法路径"
+    found = [(info, name) for info, name in zip(infos, names)
+             if name.lower().endswith("skill.md")]
+    if not found:
+        return None, "技能包缺少 SKILL.md"
+    info, name = min(found, key=lambda item: item[1].count("/"))
+    prefix = name[:len(name) - len("SKILL.md")]
+    text = zf.read(info).decode("utf-8", errors="replace")
+    meta, body = _parse_frontmatter(text)
+    content = _clean_body(body)
+    if not content:
+        return None, "SKILL.md 没有正文"
+    kind = str(meta.get("kind") or "prompt")
+    if kind not in ("prompt", "http", "script", "mcp", "mcp_stdio"):
+        kind = "prompt"
+    sid = services.uid("sk_")
+    root = os.path.join(SKILLS_ROOT, sid)
+    os.makedirs(root, exist_ok=True)
+    files = []
+    try:
+        for info, name in zip(infos, names):
+            if not name.startswith(prefix):
+                continue
+            rel = name[len(prefix):]
+            if not rel:
+                continue
+            dest = os.path.join(root, *rel.split("/"))
+            if not os.path.abspath(dest).startswith(os.path.abspath(root) + os.sep):
+                return None, "技能包包含非法路径"
+            os.makedirs(os.path.dirname(dest), exist_ok=True)
+            blob = zf.read(info)
+            with open(dest, "wb") as fh:
+                fh.write(blob)
+            files.append({"path": rel, "bytes": len(blob),
+                          "sha256": hashlib.sha256(blob).hexdigest()})
+    except Exception as exc:
+        shutil.rmtree(root, ignore_errors=True)
+        return None, "写入技能包失败：%s" % exc
+    digest = hashlib.sha256("\n".join(
+        sorted(item["path"] + ":" + item["sha256"] for item in files)
+    ).encode("utf-8")).hexdigest()
+    name_value = str(meta.get("name") or "").strip() or \
+        os.path.splitext(os.path.basename(filename or ""))[0] or "自定义技能"
+    now = services.now()
+    extra = meta.get("config") if isinstance(meta.get("config"), dict) else {}
+    config_json = {**extra, "sha256": digest, "source": "upload",
+                   "file_count": len(files), "package_dir": root}
+    db.x("INSERT INTO pf_skills(id,catalog_id,name,title,description,category,"
+         "kind,source_url,license,content,config,files,package_dir,enabled,"
+         "version,installs,created_at,updated_at,tenant_id) "
+         "VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+         (sid, "", name_value, str(meta.get("title") or name_value),
+          str(meta.get("description") or content[:200]),
+          str(meta.get("category") or "custom"), kind,
+          str(meta.get("source_url") or ""), str(meta.get("license") or "custom"),
+          content, services.jdump(config_json), services.jdump(files), root, 1,
+          str(meta.get("version") or "1.0"), 0, now, now,
+          tenantctx.current()))
+    services.audit(user_id, "skill.import", sid, name_value)
     return db.one("SELECT * FROM pf_skills WHERE id=?", (sid,)), ""
 
 
@@ -395,6 +487,27 @@ def execute(row, user_input, context="", allow_high_risk=False):
         result = tools.run_script(op, payload)
         return {"ok": "error" not in result, "kind": kind,
                 "output": json.dumps(result, ensure_ascii=False)}
+    if kind == "mcp_stdio":
+        from . import mcp_stdio
+        command = config_.get("command") or ""
+        tool_name = config_.get("tool") or ""
+        if not command or not tool_name:
+            return {"ok": False, "kind": kind,
+                    "error": "mcp_stdio 需要 command 与 tool"}
+        mapped = {}
+        for key, value in (config_.get("arguments") or {}).items():
+            mapped[key] = render_prompt(str(value), user_input, context)
+        if not mapped:
+            mapped = {"input": user_input}
+        try:
+            result = mcp_stdio.call_tool(
+                command, config_.get("args") or [], config_.get("env") or {},
+                tool_name, mapped, int(config_.get("timeout") or 60))
+        except mcp_stdio.MCPError as exc:
+            return {"ok": False, "kind": kind,
+                    "error": f"{exc.code}: {exc.message}"}
+        result["kind"] = kind
+        return result
     if kind == "mcp":
         url = config_.get("url") or ""
         try:

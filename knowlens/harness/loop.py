@@ -155,10 +155,31 @@ def run(session_id, text, approval_mode="auto", max_steps=MAX_STEPS,
                           turn=1, step=step)
             calls, step_text, usage = [], "", {"in": 0, "out": 0}
             model_started = time.time()
-            for event in llm_client.stream(
+            try:
+                from ..gateway import service as gateway_service
+                tenant_id = gateway_service.tenant_for_user(
+                    ctx.get("user_id") or "")
+                try:
+                    gateway_service.check_budget(tenant_id)
+                except gateway_service.GatewayError as exc:
+                    payload = {"code": exc.code, "message": exc.message}
+                    events.append(session_id, events.ERROR, payload,
+                                  turn=1, step=step)
+                    hsession.set_status(session_id, "failed")
+                    yield {"type": events.ERROR, "payload": payload}
+                    return
+                stream_events = gateway_service.stream(
+                    tenant_id,
+                    ctx.get("user_id") or "", messages, tools=schemas,
+                    model=session.get("model") or "",
+                    temperature=temperature, max_tokens=4000,
+                    task_id=session_id)
+            except Exception:
+                stream_events = llm_client.stream(
                     messages, tools=schemas,
                     model=session.get("model") or "",
-                    temperature=temperature, max_tokens=4000):
+                    temperature=temperature, max_tokens=4000)
+            for event in stream_events:
                 typ = event.get("type")
                 if typ == "delta":
                     step_text += event.get("text") or ""
@@ -201,6 +222,11 @@ def run(session_id, text, approval_mode="auto", max_steps=MAX_STEPS,
                                 "ms": services.elapsed_ms(started)}
                 events.append(session_id, events.DONE, done_payload, turn=1)
                 yield {"type": events.DONE, "payload": done_payload}
+                try:
+                    from ..observability import otlp
+                    otlp.maybe_export(session_id)
+                except Exception:
+                    pass
                 return
             messages.append({"role": "assistant", "content": step_text,
                              "tool_calls": calls})
@@ -211,7 +237,8 @@ def run(session_id, text, approval_mode="auto", max_steps=MAX_STEPS,
                 args = call.get("arguments") or {}
                 risk = htools.risk_of(name)
                 allowed = True
-                if risk in ("write", "danger") and approval_mode != "auto":
+                if ((risk in ("write", "danger") and approval_mode != "auto")
+                        or name in ("code_run", "code_git", "skill_run", "code_engine")):
                     approval = events.create_approval(
                         session_id, name, args, risk, turn=1, step=step)
                     events.append(session_id, events.APPROVAL_REQUIRED,
@@ -308,10 +335,20 @@ def run(session_id, text, approval_mode="auto", max_steps=MAX_STEPS,
                          "ms": services.elapsed_ms(started)}
         events.append(session_id, events.ERROR, error_payload, turn=1)
         hsession.set_status(session_id, "failed")
+        try:
+            from ..observability import otlp
+            otlp.maybe_export(session_id)
+        except Exception:
+            pass
         yield {"type": events.ERROR, "payload": error_payload}
     except Exception as exc:
         error_payload = {"message": f"{type(exc).__name__}: {exc}",
                          "ms": services.elapsed_ms(started)}
         events.append(session_id, events.ERROR, error_payload, turn=1)
         hsession.set_status(session_id, "failed")
+        try:
+            from ..observability import otlp
+            otlp.maybe_export(session_id)
+        except Exception:
+            pass
         yield {"type": events.ERROR, "payload": error_payload}
