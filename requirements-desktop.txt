@@ -1,0 +1,9 @@
+# KnowLens desktop build dependencies (Windows).
+# Install on top of requirements.txt before running scripts/build_desktop.py.
+pywebview>=6.2
+pystray>=0.19
+Pillow>=10
+pywin32>=306; sys_platform == "win32"
+pywinpty>=2.0; sys_platform == "win32"
+psycopg2-binary>=2.9
+pyinstaller>=6.5
