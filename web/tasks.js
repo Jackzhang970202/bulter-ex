@@ -5368,7 +5368,6 @@ function openWorkspacePop() {
     const installBtn = el("button", "btn sm primary", "下载并安装");
     installBtn.classList.add("hidden");
     const rollbackBtn = el("button", "btn sm", "回滚上一版");
-    rollbackBtn.classList.add("hidden");
     updateRow.appendChild(checkBtn);
     updateRow.appendChild(installBtn);
     updateRow.appendChild(rollbackBtn);
@@ -5388,7 +5387,7 @@ function openWorkspacePop() {
           (out.notes ? " " + out.notes : "");
         pendingVersion = out.update_available ? out.version : "";
         installBtn.classList.toggle("hidden", !pendingVersion);
-        rollbackBtn.classList.toggle("hidden", !out.update_available);
+        rollbackBtn.classList.remove("hidden");
       } catch (err) { toast("检查更新失败：" + err.message, "err"); }
     });
     installBtn.onclick = () => busy(installBtn, async () => {
