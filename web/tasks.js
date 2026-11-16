@@ -5357,6 +5357,67 @@ function openWorkspacePop() {
     box.appendChild(keys);
     await drawKeys();
 
+    const updateCard = el("div", "pg-card");
+    updateCard.style.marginTop = "14px";
+    updateCard.appendChild(el("b", "", "桌面更新"));
+    const updateNote = el("p", "",
+      "检查签名更新清单；下载并校验后由安装器静默替换，可回滚到上一版本。");
+    updateCard.appendChild(updateNote);
+    const updateRow = el("div", "row");
+    const checkBtn = el("button", "btn sm", "检查更新");
+    const installBtn = el("button", "btn sm primary", "下载并安装");
+    installBtn.classList.add("hidden");
+    const rollbackBtn = el("button", "btn sm", "回滚上一版");
+    rollbackBtn.classList.add("hidden");
+    updateRow.appendChild(checkBtn);
+    updateRow.appendChild(installBtn);
+    updateRow.appendChild(rollbackBtn);
+    updateCard.appendChild(updateRow);
+    let pendingVersion = "";
+    checkBtn.onclick = () => busy(checkBtn, async () => {
+      try {
+        const out = await api("/api/desktop/update/check");
+        if (!out.configured) {
+          updateNote.textContent = out.reason || "未配置更新源或公钥";
+          installBtn.classList.add("hidden");
+          rollbackBtn.classList.add("hidden");
+          return;
+        }
+        updateNote.textContent = "当前 " + out.current + "，最新 " +
+          out.version + (out.update_available ? "，可更新。" : "，已是最新。") +
+          (out.notes ? " " + out.notes : "");
+        pendingVersion = out.update_available ? out.version : "";
+        installBtn.classList.toggle("hidden", !pendingVersion);
+        rollbackBtn.classList.toggle("hidden", !out.update_available);
+      } catch (err) { toast("检查更新失败：" + err.message, "err"); }
+    });
+    installBtn.onclick = () => busy(installBtn, async () => {
+      try {
+        await api("/api/desktop/update/download", {
+          method: "POST", body: JSON.stringify({ version: pendingVersion }) });
+        toast("更新包已校验并暂存", "ok");
+        const ok = await confirmDialog({
+          title: "安装更新 " + pendingVersion,
+          body: "安装程序将静默替换当前版本，完成后需要重新启动 KnowLens。",
+          ok: "安装", danger: true });
+        if (!ok) return;
+        await api("/api/desktop/update/apply", {
+          method: "POST", body: JSON.stringify({ version: pendingVersion }) });
+        toast("安装程序已启动，请稍后重新打开 KnowLens", "ok");
+      } catch (err) { toast("更新失败：" + err.message, "err"); }
+    });
+    rollbackBtn.onclick = () => busy(rollbackBtn, async () => {
+      const ok = await confirmDialog({
+        title: "回滚到上一版本", body: "将重新安装更新前的版本。",
+        ok: "回滚", danger: true });
+      if (!ok) return;
+      try {
+        await api("/api/desktop/update/rollback", { method: "POST" });
+        toast("回滚安装程序已启动", "ok");
+      } catch (err) { toast("回滚失败：" + err.message, "err"); }
+    });
+    box.appendChild(updateCard);
+
     const danger = el("div", "pg-card");
     danger.style.marginTop = "14px";
     danger.appendChild(el("b", "", "会话"));
