@@ -274,6 +274,7 @@ def complete(messages, tools=None, model=None, temperature=0.2,
         return _stub(messages, tools)
     errors = []
     for ch in active_channels:
+        ch = dict(ch, model=normalize_model(ch.get("model")))
         if model and ch["name"] == "primary":
             ch = dict(ch, model=normalize_model(model))
         body = _payload(ch, _guarded(ch, messages), tools, temperature,
@@ -320,6 +321,7 @@ def stream(messages, tools=None, model=None, temperature=0.2,
         return
     errors = []
     for ch in active_channels:
+        ch = dict(ch, model=normalize_model(ch.get("model")))
         if model and ch["name"] == "primary":
             ch = dict(ch, model=normalize_model(model))
         body = _payload(ch, _guarded(ch, messages), tools, temperature,
