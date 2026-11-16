@@ -48,6 +48,27 @@ def _channels():
             "base_url": ch["base_url"].rstrip("/"),
             "api_key": ch["api_key"],
         })
+    if out:
+        return out
+    # Packaged installs usually have no environment channels; providers
+    # configured in Settings live in the database and must still work for
+    # every direct llm_client caller (Excel, knowledge enrich, workflows...).
+    try:
+        from ..tenantctx import current as current_tenant
+        from ..gateway import service as gateway
+        rows = gateway.channels_for_tenant(current_tenant()) or []
+    except Exception:
+        rows = []
+    for row in rows:
+        if not row.get("api_key") or not row.get("base_url"):
+            continue
+        out.append({
+            "name": row.get("name") or "db-provider",
+            "protocol": row.get("protocol") or "openai",
+            "model": normalize_model(row.get("model")),
+            "base_url": row["base_url"].rstrip("/"),
+            "api_key": row["api_key"],
+        })
     return out
 
 
@@ -73,8 +94,16 @@ def available_channels():
              "model": c["model"], "configured": True} for c in _channels()]
 
 
-def stub_mode():
-    return os.environ.get("KNOWLENS_LLM_STUB") == "1" or not _channels()
+def stub_mode(channels=None):
+    """Stub only when explicitly requested or when there is no channel at all.
+
+    ``channels`` lets the gateway pass DB-configured providers, which must not
+    be mistaken for "unconfigured" just because no environment channel exists.
+    """
+    if os.environ.get("KNOWLENS_LLM_STUB") == "1":
+        return True
+    active = channels if channels is not None else _channels()
+    return not active
 
 
 def _stub(messages, tools):
@@ -83,7 +112,7 @@ def _stub(messages, tools):
         if m.get("role") == "user":
             last = m.get("content") or ""
             break
-    text = "（测试通道）已收到：" + re.sub(r"\s+", " ", last)[:400]
+    text = "（测试通道：未配置模型）已收到：" + re.sub(r"\s+", " ", last)[:400]
     return {"text": text, "tool_calls": [], "usage": {"in": len(last) // 3,
                                                       "out": len(text) // 3},
             "channel": "stub"}
@@ -240,10 +269,11 @@ def _parse_anthropic(resp):
 def complete(messages, tools=None, model=None, temperature=0.2,
              max_tokens=4000, json_mode=False, channels=None):
     """Non-streaming completion with channel fallback and usage accounting."""
-    if stub_mode():
+    active_channels = list(channels) if channels is not None else _channels()
+    if stub_mode(active_channels):
         return _stub(messages, tools)
     errors = []
-    for ch in (channels if channels is not None else _channels()):
+    for ch in active_channels:
         if model and ch["name"] == "primary":
             ch = dict(ch, model=normalize_model(model))
         body = _payload(ch, _guarded(ch, messages), tools, temperature,
@@ -279,7 +309,8 @@ def stream(messages, tools=None, model=None, temperature=0.2,
 
     Falls back to the next channel only when no token has been emitted yet.
     """
-    if stub_mode():
+    active_channels = list(channels) if channels is not None else _channels()
+    if stub_mode(active_channels):
         out = _stub(messages, tools)
         yield {"type": "channel", "name": "stub"}
         for i in range(0, len(out["text"]), 24):
@@ -288,7 +319,7 @@ def stream(messages, tools=None, model=None, temperature=0.2,
         yield {"type": "done"}
         return
     errors = []
-    for ch in (channels if channels is not None else _channels()):
+    for ch in active_channels:
         if model and ch["name"] == "primary":
             ch = dict(ch, model=normalize_model(model))
         body = _payload(ch, _guarded(ch, messages), tools, temperature,
