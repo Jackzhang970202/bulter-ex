@@ -2666,13 +2666,32 @@ function openWorkspacePop() {
     "library", "connectors", "automation", "files", "localfiles",
     "explore", "coding", "settings"];
 
-  function switchPage(page) {
+  function pageInLocation() {
+    const params = new URLSearchParams(location.search);
+    const value = params.get("page");
+    return PAGES.includes(value) ? value : "tasks";
+  }
+
+  function switchPage(page, options) {
     if (!PAGES.includes(page)) page = "tasks";
+    const changed = state.page !== page;
     if (state.disposePage) {
       try { state.disposePage(); } catch (err) { /* already disposed */ }
       state.disposePage = null;
     }
     state.page = page;
+    if (changed && !(options && options.fromHistory)) {
+      // Keep the URL in sync so the browser Back button returns to the
+      // previous workbench page instead of leaving the app entirely.
+      const params = new URLSearchParams(location.search);
+      if (page === "tasks") params.delete("page");
+      else params.set("page", page);
+      const search = params.toString();
+      const next = location.pathname + (search ? "?" + search : "") +
+        location.hash;
+      const current = location.pathname + location.search + location.hash;
+      if (next !== current) history.pushState({ page }, "", next);
+    }
     closeMenus();
     $$(".nav-btn").forEach((node) =>
       node.classList.toggle("active", node.dataset.page === page));
@@ -2698,6 +2717,11 @@ function openWorkspacePop() {
       }
     }
   }
+
+  window.addEventListener("popstate", () => {
+    const page = pageInLocation();
+    if (page !== state.page) switchPage(page, { fromHistory: true });
+  });
 
   function pageHead(title, sub) {
     const head = el("div", "page-head");
@@ -5520,7 +5544,7 @@ function openWorkspacePop() {
         $("#app").classList.toggle("result-hidden");
       } },
       { icon: "◷", title: "打开运行控制台", meta: "Harness", run: () => { location.href = "/harness"; } },
-      { icon: "⌂", title: "返回工作台首页", meta: "首页", run: () => { location.href = "/"; } },
+      { icon: "⌂", title: "返回工作台首页", meta: "首页", run: () => { switchPage("tasks"); } },
     ];
     ["ask", "craft", "plan"].forEach((mode) => {
       actions.push({ icon: "◈", title: "切换到 " + mode.toUpperCase() + " 模式",
