@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import type { BotRuntimeInfo, BotsConfigFile } from "@zcode/shared";
+import type { BotRuntimeInfo, BotsConfigFile } from "@knowlens/shared";
 import {
   createFeishuConfig,
   readBotSyntheticFixture,

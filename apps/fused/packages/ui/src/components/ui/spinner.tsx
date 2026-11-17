@@ -1,9 +1,9 @@
 import { cn } from "../lib/utils.js";
 import { LoaderCircle } from "lucide-react";
-import { useZCodeIntl } from "@/i18n/IntlProvider.js";
+import { useKnowLensIntl } from "@/i18n/IntlProvider.js";
 
 function Spinner({ className, ...props }: React.ComponentProps<"svg">) {
-  const { intl } = useZCodeIntl();
+  const { intl } = useKnowLensIntl();
   return (
     <LoaderCircle
       role="status"

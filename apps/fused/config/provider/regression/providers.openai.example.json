@@ -1,5 +1,5 @@
 {
-  "builtinFile": "../zcode-builtin.json",
+  "builtinFile": "../knowlens-builtin.json",
   "providerRules": [
     {
       "providerId": "test-openai-api",

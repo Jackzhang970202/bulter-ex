@@ -1,4 +1,4 @@
-import { TID_CHAT_WORKFLOW_RUN_DIGEST } from "@zcode/shared";
+import { TID_CHAT_WORKFLOW_RUN_DIGEST } from "@knowlens/shared";
 import { clearAppData, pinE2ELocale } from "#e2e/helpers/desktop-app";
 import {
   approveV4Permission,

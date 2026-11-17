@@ -1,12 +1,12 @@
 import { useState } from "react";
 import { createRoot } from "react-dom/client";
-import type { IBroadcastService, IServiceAccessor } from "@zcode/services";
-import { ZCodeIntlProvider } from "@/i18n/IntlProvider.js";
+import type { IBroadcastService, IServiceAccessor } from "@knowlens/services";
+import { KnowLensIntlProvider } from "@/i18n/IntlProvider.js";
 import { TooltipProvider } from "@/components/ui/tooltip.js";
 import { ServiceProvider } from "@/hooks/useServices.js";
 import { usePluginStoreOrder } from "@/hooks/usePluginStoreOrder.js";
 import { StoreContext } from "@/store/StoreProvider.js";
-import { createZCodeStore } from "@/store/index.js";
+import { createKnowLensStore } from "@/store/index.js";
 import { PluginStoreListView, type PluginStoreSegment } from "@/settings/PluginStoreListView.js";
 import { buildStoreItems, type StorePluginItem } from "@/settings/pluginStoreListing.js";
 import "@/styles.css";
@@ -20,10 +20,10 @@ const broadcast: IBroadcastService = {
   releaseClaim: async () => {},
   tryClaim: async () => false,
 };
-const store = createZCodeStore(broadcast);
+const store = createKnowLensStore(broadcast);
 store.getState().setInterfaceMode("coding");
 store.getState().setTheme(params.get("theme") === "light" ? "light" : "dark");
-const official = "zcode-plugins-official";
+const official = "knowlens-plugins-official";
 function item(name: string, category: string, marketplace = official): StorePluginItem {
   return {
     id: `${name}@${marketplace}`,
@@ -196,11 +196,11 @@ function Fixture() {
 createRoot(document.getElementById("root")!).render(
   <ServiceProvider services={services}>
     <StoreContext.Provider value={store}>
-      <ZCodeIntlProvider initialLocale={params.get("locale") === "zh-CN" ? "zh-CN" : "en-US"}>
+      <KnowLensIntlProvider initialLocale={params.get("locale") === "zh-CN" ? "zh-CN" : "en-US"}>
         <TooltipProvider>
           <Fixture />
         </TooltipProvider>
-      </ZCodeIntlProvider>
+      </KnowLensIntlProvider>
     </StoreContext.Provider>
   </ServiceProvider>,
 );

@@ -3,14 +3,14 @@ import type {
   McpServerStatus,
   SkillSummary,
   UserCommand,
-  ZCodeCommand,
-  ZCodeMcpServer,
-  ZCodeMcpServerStatusSnapshot,
-  ZCodePluginInfo,
-  ZCodePluginComponentKind,
-  ZCodePluginsDescribeResult,
-} from "@zcode/shared";
-import { isPluginCommand, isUserCommand, ZCODE_COMMAND_AGENT_SOURCE } from "@zcode/shared";
+  KnowLensCommand,
+  KnowLensMcpServer,
+  KnowLensMcpServerStatusSnapshot,
+  KnowLensPluginInfo,
+  KnowLensPluginComponentKind,
+  KnowLensPluginsDescribeResult,
+} from "@knowlens/shared";
+import { isPluginCommand, isUserCommand, KNOWLENS_COMMAND_AGENT_SOURCE } from "@knowlens/shared";
 import type { PluginComponentDisplayGroup } from "@/settings/PluginComponentGroups.js";
 
 export interface ResourceGroups<TLocal, TPlugin> {
@@ -19,7 +19,7 @@ export interface ResourceGroups<TLocal, TPlugin> {
 }
 
 /** 详情分组的展示顺序，与 describeResultToDisplayGroups / buildInstalledPluginDisplayGroups 一致。 */
-const COMPONENT_KIND_ORDER: ZCodePluginComponentKind[] = [
+const COMPONENT_KIND_ORDER: KnowLensPluginComponentKind[] = [
   "agent",
   "command",
   "skill",
@@ -32,9 +32,9 @@ const COMPONENT_KIND_ORDER: ZCodePluginComponentKind[] = [
  * 省略空分组。数量取 items.length（describe 已是权威枚举）。
  */
 export function describeResultToDisplayGroups(
-  result: ZCodePluginsDescribeResult,
+  result: KnowLensPluginsDescribeResult,
 ): PluginComponentDisplayGroup[] {
-  const byKind = new Map<ZCodePluginComponentKind, PluginComponentDisplayGroup>();
+  const byKind = new Map<KnowLensPluginComponentKind, PluginComponentDisplayGroup>();
   for (const group of result.components) {
     if (group.items.length === 0) continue;
     byKind.set(group.kind, {
@@ -61,9 +61,9 @@ export function describeResultToDisplayGroups(
  * 这里直接用它，彻底去掉脆弱的 join。
  */
 export function buildInstalledPluginDisplayGroups(
-  plugin: ZCodePluginInfo,
+  plugin: KnowLensPluginInfo,
 ): PluginComponentDisplayGroup[] {
-  const byKind = new Map<ZCodePluginComponentKind, PluginComponentDisplayGroup>();
+  const byKind = new Map<KnowLensPluginComponentKind, PluginComponentDisplayGroup>();
   for (const group of plugin.components ?? []) {
     if (group.items.length === 0) continue;
     byKind.set(group.kind, {
@@ -82,9 +82,9 @@ export function buildInstalledPluginDisplayGroups(
 
 export interface PluginMcpServerItem {
   active: boolean;
-  authorization?: ZCodeMcpServerStatusSnapshot["authorization"];
+  authorization?: KnowLensMcpServerStatusSnapshot["authorization"];
   error?: string;
-  failureKind?: ZCodeMcpServerStatusSnapshot["failureKind"];
+  failureKind?: KnowLensMcpServerStatusSnapshot["failureKind"];
   id: string;
   name: string;
   pluginEnabled: boolean;
@@ -173,7 +173,7 @@ export function groupSkillsByPlugin(
 }
 
 export function groupCommandsByPlugin(
-  commands: ZCodeCommand[],
+  commands: KnowLensCommand[],
   query: string,
 ): ResourceGroups<UserCommand, PluginCommand> {
   const local: UserCommand[] = [];
@@ -181,7 +181,7 @@ export function groupCommandsByPlugin(
   for (const command of commands) {
     if (
       isUserCommand(command) &&
-      command.agentSource === ZCODE_COMMAND_AGENT_SOURCE &&
+      command.agentSource === KNOWLENS_COMMAND_AGENT_SOURCE &&
       normalizedQueryMatches(query, [command.name, command.description, command.prompt])
     ) {
       local.push(command);
@@ -202,9 +202,9 @@ export function groupCommandsByPlugin(
   return { local, plugin };
 }
 
-export function filterLocalMcpServers(servers: ZCodeMcpServer[], query: string): ZCodeMcpServer[] {
+export function filterLocalMcpServers(servers: KnowLensMcpServer[], query: string): KnowLensMcpServer[] {
   return servers.filter((server) => {
-    if (server.source !== "zcodeagentmcp") {
+    if (server.source !== "knowlensagentmcp") {
       return false;
     }
     return normalizedQueryMatches(query, [server.name, server.config.url, server.config.command]);
@@ -212,9 +212,9 @@ export function filterLocalMcpServers(servers: ZCodeMcpServer[], query: string):
 }
 
 export function buildPluginMcpServerItems(
-  plugins: ZCodePluginInfo[],
+  plugins: KnowLensPluginInfo[],
   query: string,
-  statusSnapshots: Record<string, ZCodeMcpServerStatusSnapshot> = {},
+  statusSnapshots: Record<string, KnowLensMcpServerStatusSnapshot> = {},
 ): PluginMcpServerItem[] {
   return plugins.flatMap((plugin) => {
     const activeNames = new Set(plugin.mcpServerNames);
@@ -260,14 +260,14 @@ export function buildPluginMcpServerItems(
   });
 }
 
-function toPluginMcpServerDisplayName(plugin: ZCodePluginInfo, serverName: string): string {
+function toPluginMcpServerDisplayName(plugin: KnowLensPluginInfo, serverName: string): string {
   const namespacePrefix = `plugin:${plugin.name}:`;
   return serverName.startsWith(namespacePrefix)
     ? serverName.slice(namespacePrefix.length)
     : serverName;
 }
 
-function resolvePluginMcpRuntimeServerName(plugin: ZCodePluginInfo, displayName: string): string {
+function resolvePluginMcpRuntimeServerName(plugin: KnowLensPluginInfo, displayName: string): string {
   const activeName = plugin.mcpServerNames.find(
     (serverName) =>
       serverName === displayName ||
@@ -277,7 +277,7 @@ function resolvePluginMcpRuntimeServerName(plugin: ZCodePluginInfo, displayName:
 }
 
 function mapPluginRuntimeStatus(
-  snapshot: ZCodeMcpServerStatusSnapshot | undefined,
+  snapshot: KnowLensMcpServerStatusSnapshot | undefined,
 ): Pick<
   PluginMcpServerItem,
   "authorization" | "error" | "failureKind" | "serverRequestId" | "status" | "toolCount"

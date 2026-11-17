@@ -3,7 +3,7 @@ import {
   rendererActionTraceConfigSchema,
   rendererActionTraceGroupSchema,
   type RendererActionTraceConfigV1,
-} from "@zcode/shared";
+} from "@knowlens/shared";
 import {
   createSingleFeatureRollout,
   type SingleFeatureRollout,

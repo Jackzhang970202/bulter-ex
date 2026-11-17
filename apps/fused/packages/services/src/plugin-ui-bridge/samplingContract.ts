@@ -1,11 +1,11 @@
-import { ServiceChannels } from "@zcode/shared";
-import type { McpAppsSamplingResult } from "@zcode/shared/mcp-apps";
+import { ServiceChannels } from "@knowlens/shared";
+import type { McpAppsSamplingResult } from "@knowlens/shared/mcp-apps";
 import { createServiceDescriptor } from "../descriptors.js";
 import type { PluginUiPluginScope } from "./contract.js";
 
 export interface PluginUiSamplingParams extends PluginUiPluginScope {
   operationId: string;
-  request: import("@zcode/shared/mcp-apps").McpAppsSamplingParams;
+  request: import("@knowlens/shared/mcp-apps").McpAppsSamplingParams;
 }
 export interface PluginUiCancelSamplingParams extends PluginUiPluginScope {
   operationId: string;

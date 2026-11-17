@@ -1,7 +1,7 @@
-import type { IRemoteBackend } from "@zcode/server/remote/backend.js";
-import { buildRemoteArtifactDownloadCommand } from "@zcode/server/remote/remoteAssetInstaller.js";
-import { detectRemoteAssetTools } from "@zcode/server/remote/remoteAssetPreflight.js";
-import type { ServerReleaseAsset } from "@zcode/server/source-server/transportAdapter.js";
+import type { IRemoteBackend } from "@knowlens/server/remote/backend.js";
+import { buildRemoteArtifactDownloadCommand } from "@knowlens/server/remote/remoteAssetInstaller.js";
+import { detectRemoteAssetTools } from "@knowlens/server/remote/remoteAssetPreflight.js";
+import type { ServerReleaseAsset } from "@knowlens/server/source-server/transportAdapter.js";
 
 export async function buildSourceServerReleaseDownloadCommand(options: {
   backend: IRemoteBackend;

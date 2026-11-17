@@ -1,4 +1,4 @@
-import type { ZCodeTaskPersistStatus, ZCodeTaskRuntimeStatus } from "@zcode/shared";
+import type { KnowLensTaskPersistStatus, KnowLensTaskRuntimeStatus } from "@knowlens/shared";
 
 interface TaskRestoreTimestampedMessageLike {
   role: "user" | "assistant";
@@ -6,7 +6,7 @@ interface TaskRestoreTimestampedMessageLike {
 }
 
 interface ResolveTaskRuntimeStatusAfterRestoreOptions {
-  persistedStatus?: ZCodeTaskPersistStatus;
+  persistedStatus?: KnowLensTaskPersistStatus;
   persistedUpdatedAt?: number;
   latestUserMessageTimestamp?: number | null;
   runtimeMainActive?: boolean;
@@ -18,7 +18,7 @@ interface ShouldShowTaskConfigLoadingOnSwitchParams {
 }
 
 export function shouldKeepTaskStreamingDuringRestore(
-  taskStatus: ZCodeTaskRuntimeStatus,
+  taskStatus: KnowLensTaskRuntimeStatus,
 ): boolean {
   // Bugfix: 任务切到后台后再切回来时，如果这条 task 其实还在持续输出，
   // 恢复链路不能把它先打回 restoring/ready。
@@ -55,7 +55,7 @@ export function getLatestTaskUserMessageTimestamp(
   return latestTimestamp;
 }
 
-function toTerminalRuntimeStatus(status: ZCodeTaskPersistStatus): ZCodeTaskRuntimeStatus {
+function toTerminalRuntimeStatus(status: KnowLensTaskPersistStatus): KnowLensTaskRuntimeStatus {
   if (status === "running") {
     return "streaming";
   }
@@ -63,10 +63,10 @@ function toTerminalRuntimeStatus(status: ZCodeTaskPersistStatus): ZCodeTaskRunti
 }
 
 export function resolveTaskRuntimeStatusAfterRestore(
-  taskStatus: ZCodeTaskRuntimeStatus,
+  taskStatus: KnowLensTaskRuntimeStatus,
   hasRestoredSession: boolean,
   options?: ResolveTaskRuntimeStatusAfterRestoreOptions,
-): ZCodeTaskRuntimeStatus {
+): KnowLensTaskRuntimeStatus {
   if (!hasRestoredSession) {
     return "notReady";
   }

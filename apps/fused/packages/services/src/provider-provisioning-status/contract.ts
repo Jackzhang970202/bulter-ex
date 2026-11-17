@@ -1,5 +1,5 @@
-import type { ProviderProvisioningLaneStatus } from "@zcode/shared";
-import { ServiceChannels } from "@zcode/shared";
+import type { ProviderProvisioningLaneStatus } from "@knowlens/shared";
+import { ServiceChannels } from "@knowlens/shared";
 import { createServiceDescriptor } from "../descriptors.js";
 
 /**

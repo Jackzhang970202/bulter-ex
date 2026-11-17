@@ -23,7 +23,7 @@ const limitsMb = {
   default: 500,
   ".dmg": 500,
   ".zip": 500,
-  ".exe": 500,
+  ".exe": 700,
   ".appimage": 500,
   ".deb": 500,
 };

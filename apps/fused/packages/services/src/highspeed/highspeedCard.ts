@@ -3,8 +3,8 @@ import type {
   HighspeedPrepareTurnParams,
   HighspeedPrepareTurnResult,
   HighspeedServiceSnapshot,
-} from "@zcode/shared";
-import { ServiceChannels } from "@zcode/shared";
+} from "@knowlens/shared";
+import { ServiceChannels } from "@knowlens/shared";
 import { createServiceDescriptor } from "../descriptors.js";
 
 export interface IHighspeedCardService {

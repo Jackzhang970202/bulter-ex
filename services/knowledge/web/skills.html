@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>技能市场 · KnowLens</title>
+<style>
+  :root{--bg:#f7f3eb;--panel:#fffdf8;--ink:#211f1a;--sub:#575247;--line:#e3dccd;--brand:#c0663f;--soft:#f6e6dc;--ok:#3f7a5e}
+  *{box-sizing:border-box} body{margin:0;font:14px/1.6 "Segoe UI","Microsoft YaHei",system-ui,sans-serif;background:var(--bg);color:var(--ink)}
+  header{display:flex;align-items:center;gap:12px;padding:18px 24px;border-bottom:1px solid var(--line);background:var(--panel)}
+  header h1{font-size:18px;margin:0} .spacer{flex:1}
+  input,button{font:inherit;color:inherit}
+  input{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:7px 10px;width:320px}
+  button{background:var(--brand);color:#fffdf8;border:0;border-radius:8px;padding:7px 14px;cursor:pointer}
+  button.ghost{background:transparent;color:var(--sub);border:1px solid var(--line)}
+  main{max-width:1080px;margin:0 auto;padding:20px 24px 60px}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:12px}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:8px}
+  .card b{font-weight:600} .muted{color:var(--sub)} .small{font-size:12px}
+  .row{display:flex;gap:8px;align-items:center;justify-content:space-between}
+  .pill{display:inline-block;padding:2px 8px;border-radius:99px;background:var(--soft);font-size:12px}
+  .ok{color:var(--ok)}
+</style>
+</head>
+<body>
+<header>
+  <h1>技能市场</h1><span class="pill" id="total">…</span>
+  <div class="spacer"></div>
+  <input id="q" placeholder="搜索技能名称、描述、分类…" />
+  <button id="search">搜索</button>
+  <button class="ghost" id="refreshInstalled">已安装</button>
+</header>
+<main>
+  <div id="installed" class="muted small" style="margin-bottom:12px"></div>
+  <div id="list" class="grid"></div>
+</main>
+<script>
+const $ = (s) => document.querySelector(s);
+function esc(v){ return String(v ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c])); }
+async function json(url, options){ const r = await fetch(url, options); if(!r.ok) throw new Error(await r.text()); return r.json(); }
+async function loadInstalled(){
+  const d = await json("/api/knowlens-skills/installed");
+  $("#installed").textContent = d.items.length ? "已安装 " + d.items.length + " 个：" + d.items.map(x => x.slug).join("、") : "尚未安装技能";
+}
+async function search(){
+  $("#list").innerHTML = '<p class="muted">加载中…</p>';
+  const q = encodeURIComponent($("#q").value.trim());
+  const d = await json(`/api/knowlens-skills/catalog?q=${q}&limit=120`);
+  $("#total").textContent = d.total + " 个技能";
+  $("#list").innerHTML = d.items.map(item => `
+    <div class="card">
+      <div class="row"><b>${esc(item.title || item.name)}</b><span class="pill">${esc(item.category || "skill")}</span></div>
+      <div class="small muted">${esc(item.description || "").slice(0, 220)}</div>
+      <div class="row"><span class="small muted">${esc(item.repo || "")}</span><button data-id="${esc(item.id)}">安装</button></div>
+    </div>`).join("") || '<p class="muted">没有匹配的技能</p>';
+  $("#list").querySelectorAll("[data-id]").forEach(b => b.onclick = async () => {
+    b.disabled = true; b.textContent = "安装中…";
+    try {
+      await json("/api/knowlens-skills/install", {method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({id:b.dataset.id})});
+      b.textContent = "已安装"; b.classList.add("ok"); await loadInstalled();
+    } catch (e) { b.disabled = false; b.textContent = "重试"; alert("安装失败：" + e.message); }
+  });
+}
+$("#search").onclick = search;
+$("#q").addEventListener("keydown", e => { if(e.key === "Enter") search(); });
+$("#refreshInstalled").onclick = loadInstalled;
+loadInstalled().catch(()=>{});
+search().catch(e => { $("#list").innerHTML = '<p class="muted">加载失败：' + esc(e.message) + '</p>'; });
+</script>
+</body>
+</html>

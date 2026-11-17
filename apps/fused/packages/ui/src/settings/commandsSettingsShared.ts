@@ -1,25 +1,25 @@
 import {
-  ZCODE_AGENT_PROVIDER,
-  ZCODE_COMMAND_AGENT_SOURCES,
-  type ZCodeProvider,
+  KNOWLENS_AGENT_PROVIDER,
+  KNOWLENS_COMMAND_AGENT_SOURCES,
+  type KnowLensProvider,
   type CommandAgentSource,
-} from "@zcode/shared";
+} from "@knowlens/shared";
 
 export const COMMAND_AGENT_SOURCES = [
-  ...ZCODE_COMMAND_AGENT_SOURCES,
+  ...KNOWLENS_COMMAND_AGENT_SOURCES,
 ] as const satisfies readonly CommandAgentSource[];
 
 export const COMMAND_AGENT_SOURCE_META: Record<
   CommandAgentSource,
   {
     labelId: string;
-    provider: ZCodeProvider;
+    provider: KnowLensProvider;
     pathHint: string;
   }
 > = {
-  zcodeAgent: {
-    labelId: "settings.commands.source.zcodeAgent",
-    pathHint: "~/.zcode/commands",
-    provider: ZCODE_AGENT_PROVIDER,
+  knowlensAgent: {
+    labelId: "settings.commands.source.knowlensAgent",
+    pathHint: "~/.knowlens/commands",
+    provider: KNOWLENS_AGENT_PROVIDER,
   },
 };

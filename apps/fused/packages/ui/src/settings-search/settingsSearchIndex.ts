@@ -145,9 +145,9 @@ export const SETTINGS_SEARCH_ITEMS = [
     visibility: "all",
   },
   {
-    id: "settings.zcodeInteractionBehavior",
+    id: "settings.knowlensInteractionBehavior",
     section: "agentBehavior",
-    description: "settings.zcodeInteractionBehaviorDescription",
+    description: "settings.knowlensInteractionBehaviorDescription",
     visibility: "all",
   },
   {

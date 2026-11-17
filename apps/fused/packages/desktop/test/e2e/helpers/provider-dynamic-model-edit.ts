@@ -1,7 +1,7 @@
-import { BUILTIN_MODEL_PROVIDER_IDS } from "@zcode/shared";
-import { TID_MODEL_PROVIDER_ADD_MODEL_BUTTON } from "@zcode/shared/test-ids";
-import { ModelConfig } from "@zcode/provider";
-import { NodePersonalProviderConfigRepository } from "@zcode/provider-node";
+import { BUILTIN_MODEL_PROVIDER_IDS } from "@knowlens/shared";
+import { TID_MODEL_PROVIDER_ADD_MODEL_BUTTON } from "@knowlens/shared/test-ids";
+import { ModelConfig } from "@knowlens/provider";
+import { NodePersonalProviderConfigRepository } from "@knowlens/provider-node";
 import { clickTestIdByDom, getE2EAppDataPaths } from "./desktop-app.js";
 
 /** Todo 88：只从账单 mock 提供成员，不能 seed Personal modelIds 让错误的静态校验侥幸通过。 */

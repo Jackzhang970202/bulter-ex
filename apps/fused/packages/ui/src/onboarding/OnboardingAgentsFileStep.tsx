@@ -6,11 +6,11 @@ import {
   RefreshCwIcon,
 } from "lucide-react";
 import { Button } from "@/components/ui/button.js";
-import { useZCodeIntl } from "@/i18n/IntlProvider.js";
+import { useKnowLensIntl } from "@/i18n/IntlProvider.js";
 import type { OnboardingAgentsFileMigrationState } from "@/onboarding/useOnboardingAgentsFileMigration.js";
 
 export function OnboardingAgentsFileStep(props: { migration: OnboardingAgentsFileMigrationState }) {
-  const { intl } = useZCodeIntl();
+  const { intl } = useKnowLensIntl();
   const status = props.migration.status;
   const supported = status?.supported === true;
   const selected = props.migration.selected && supported;

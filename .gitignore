@@ -11,6 +11,7 @@ __pycache__/
 
 # Runtime data and build artifacts
 /services/knowledge/data/
+/apps/fused/build/
 /_archive/
 /dist/
 /build/

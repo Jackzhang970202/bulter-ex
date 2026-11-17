@@ -1,7 +1,7 @@
-import type { ZCodeEnv } from "@zcode/shared";
+import type { KnowLensEnv } from "@knowlens/shared";
 
 export function shouldShowRemoteConnectionEntry(params: {
-  env: ZCodeEnv;
+  env: KnowLensEnv;
   isIntranet: boolean;
 }): boolean {
   void params;

@@ -45,7 +45,7 @@ export const SOURCE_SERVER_STOP_FAILED_ERROR_CODE = "source-server-stop-failed" 
 export const SOURCE_SERVER_CONTROL_UNRESPONSIVE_ERROR_CODE =
   "source-server-control-unresponsive" as const;
 
-export const PUBLIC_ZCODE_ERROR_CODES = [
+export const PUBLIC_KNOWLENS_ERROR_CODES = [
   "remote-authentication-failed",
   // 服务器在密码之后还要求交互验证（例如动态口令）；当前只支持密码、私钥与 SSH agent。
   "remote-authentication-unsupported",
@@ -85,12 +85,12 @@ export const PUBLIC_ZCODE_ERROR_CODES = [
   SOURCE_SERVER_CONTROL_UNRESPONSIVE_ERROR_CODE,
 ] as const;
 
-export type PublicZCodeErrorCode = (typeof PUBLIC_ZCODE_ERROR_CODES)[number];
+export type PublicKnowLensErrorCode = (typeof PUBLIC_KNOWLENS_ERROR_CODES)[number];
 
-export const publicZCodeErrorCodeSchema = z.enum(PUBLIC_ZCODE_ERROR_CODES);
+export const publicKnowLensErrorCodeSchema = z.enum(PUBLIC_KNOWLENS_ERROR_CODES);
 
-const publicZCodeErrorCodeSet = new Set<string>(PUBLIC_ZCODE_ERROR_CODES);
+const publicKnowLensErrorCodeSet = new Set<string>(PUBLIC_KNOWLENS_ERROR_CODES);
 
-export function isPublicZCodeErrorCode(value: unknown): value is PublicZCodeErrorCode {
-  return typeof value === "string" && publicZCodeErrorCodeSet.has(value);
+export function isPublicKnowLensErrorCode(value: unknown): value is PublicKnowLensErrorCode {
+  return typeof value === "string" && publicKnowLensErrorCodeSet.has(value);
 }

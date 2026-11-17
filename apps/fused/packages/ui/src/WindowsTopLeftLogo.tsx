@@ -1,5 +1,5 @@
 import { cn } from "@/components/lib/utils.js";
-import { ZCodeAboutLogo } from "@/components/ui/ZCodeAboutLogo.js";
+import { KnowLensAboutLogo } from "@/components/ui/KnowLensAboutLogo.js";
 
 export function WindowsTopLeftLogo({
   className,
@@ -25,7 +25,7 @@ export function WindowsTopLeftLogo({
           imageClassName,
         )}
       >
-        <ZCodeAboutLogo className="size-5" />
+        <KnowLensAboutLogo className="size-5" />
       </span>
     </div>
   );

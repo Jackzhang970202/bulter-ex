@@ -3,7 +3,7 @@ import {
   PlatformChannels,
   type ChromeBrowserDataImportOptions,
   type EmbeddedBrowserSitePermissionUpdateRequest,
-} from "@zcode/shared";
+} from "@knowlens/shared";
 import {
   clearEmbeddedBrowserData,
   importChromeBrowserData,

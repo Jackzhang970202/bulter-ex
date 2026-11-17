@@ -6,11 +6,11 @@ import {
   DEFAULT_LOCALE,
   toZhOrEnLocale,
   type Locale,
-  ZCODE_BUILD_TIME,
-  ZCODE_COMMIT,
-  ZCODE_ENV,
-  ZCODE_VERSION,
-} from "@zcode/shared";
+  KNOWLENS_BUILD_TIME,
+  KNOWLENS_COMMIT,
+  KNOWLENS_ENV,
+  KNOWLENS_VERSION,
+} from "@knowlens/shared";
 import { createCustomAboutDialogHtml } from "./aboutWindow.js";
 
 interface DesktopBuildMetadata {
@@ -152,10 +152,10 @@ export function createAboutSnapshot(options: AboutSnapshotOptions = {}): AboutSn
   };
 
   return {
-    appVersion: normalizeValue(options.appVersion ?? buildMetadata?.appVersion ?? ZCODE_VERSION),
-    buildCommitId: normalizeValue(buildMetadata?.buildCommitId ?? ZCODE_COMMIT),
-    buildTime: normalizeValue(buildMetadata?.buildTime ?? ZCODE_BUILD_TIME),
-    environment: normalizeValue(options.environment ?? ZCODE_ENV),
+    appVersion: normalizeValue(options.appVersion ?? buildMetadata?.appVersion ?? KNOWLENS_VERSION),
+    buildCommitId: normalizeValue(buildMetadata?.buildCommitId ?? KNOWLENS_COMMIT),
+    buildTime: normalizeValue(buildMetadata?.buildTime ?? KNOWLENS_BUILD_TIME),
+    environment: normalizeValue(options.environment ?? KNOWLENS_ENV),
     electronVersion: normalizeValue(runtimeVersions.electron),
     electronBuilderVersion: resolveElectronBuilderVersion(buildMetadata),
     chromiumVersion: normalizeValue(runtimeVersions.chrome),

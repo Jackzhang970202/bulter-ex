@@ -1,11 +1,11 @@
 import type { MenuItem } from "electron";
-import { type ResourceUsageSnapshot } from "@zcode/shared";
+import { type ResourceUsageSnapshot } from "@knowlens/shared";
 import {
   TID_RESOURCE_MANAGER_TAB,
   TID_WORKSPACE_HELP_MENU_RESOURCE_MANAGER,
   TID_WORKSPACE_HELP_MENU_TRIGGER,
   testId,
-} from "@zcode/shared/test-ids";
+} from "@knowlens/shared/test-ids";
 import { clickTestIdByWebDriver, dispatchMouseDownByExactTestId } from "./desktop-app.js";
 import { sel } from "./selectors.js";
 
@@ -121,7 +121,7 @@ export async function waitForResourceManagerReady(): Promise<void> {
   await browser.waitUntil(
     async () => {
       const snapshot = await readResourceUsageSnapshot();
-      return Boolean(snapshot?.processes.some((process) => process.name === "zcode-main"));
+      return Boolean(snapshot?.processes.some((process) => process.name === "knowlens-main"));
     },
     {
       timeout: 15_000,
@@ -162,7 +162,7 @@ export async function listAgentProcessIdentities(
   return snapshot.processes
     .filter(
       (process) =>
-        process.name.startsWith("zcode-agent-") && (!suffix || process.name.endsWith(suffix)),
+        process.name.startsWith("knowlens-agent-") && (!suffix || process.name.endsWith(suffix)),
     )
     .map((process) => ({ pid: process.pid, name: process.name }))
     .sort((left, right) =>
@@ -170,12 +170,12 @@ export async function listAgentProcessIdentities(
     );
 }
 
-/** Host 进程行（`zcode-host-*`），按 pid 升序 */
+/** Host 进程行（`knowlens-host-*`），按 pid 升序 */
 export async function listHostProcessIdentities(): Promise<AgentProcessIdentity[]> {
   const snapshot = await readResourceUsageSnapshot();
   if (!snapshot) return [];
   return snapshot.processes
-    .filter((process) => process.name.startsWith("zcode-host-"))
+    .filter((process) => process.name.startsWith("knowlens-host-"))
     .map((process) => ({ pid: process.pid, name: process.name }))
     .sort((left, right) => left.pid - right.pid);
 }

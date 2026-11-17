@@ -775,7 +775,7 @@ const ruRU: Record<string, string> = {
   "manualClaimPlan.claim.share.copyImageSucceeded": "Изображение скопировано",
   "manualClaimPlan.claim.share.actionFailed": "Не удалось поделиться. Повторите попытку.",
   "manualClaimPlan.claim.share.twitterText":
-    "Я получил {subtitle} в KnowLens. Скачайте и установите KnowLens, чтобы получить свой. https://zcode.z.ai",
+    "Я получил {subtitle} в KnowLens. Скачайте и установите KnowLens, чтобы получить свой. https://knowlens.local",
   "manualClaimPlan.claim.share.twitterTextLabel": "Текст поста для Twitter/X",
   // Common
   "common.loading": "Загрузка...",
@@ -1283,7 +1283,7 @@ const ruRU: Record<string, string> = {
   "bots.setup.guide.webhook.bind.2":
     'Payload должен содержать как минимум этот botId, постоянный userId, `chatType: "private"`, а text должен быть равен {command}.',
   "bots.setup.guide.webhook.bind.3":
-    "Если у бота есть секрет, также передайте `x-zcode-bot-secret`; после успешной привязки вернитесь сюда.",
+    "Если у бота есть секрет, также передайте `x-knowlens-bot-secret`; после успешной привязки вернитесь сюда.",
   "bots.setup.footer.choose": "Выберите поддерживаемого бота, чтобы продолжить.",
   "bots.setup.footer.create": "Перед привязкой проверка подключения должна пройти успешно.",
   "bots.setup.testSuccess": "Проверка подключения пройдена",
@@ -2921,7 +2921,7 @@ const ruRU: Record<string, string> = {
   "remote.connectingConfirmTitle": "Прервать текущее подключение?",
   "remote.sourceServerInstallTitle": "Требуется установка KnowLens Server",
   "remote.sourceServerInstallDescription":
-    "KnowLens загрузит подходящий релиз, установит его в ~/.zcode/server и запустит удалённый сервис. Существующие старые удалённые файлы сохранятся.",
+    "KnowLens загрузит подходящий релиз, установит его в ~/.knowlens/server и запустит удалённый сервис. Существующие старые удалённые файлы сохранятся.",
   "remote.sourceServerInstallConfirm": "Установить и продолжить",
   "remote.installTarget": "Целевой аккаунт",
   "remote.installVersion": "Устанавливаемая версия",
@@ -3679,11 +3679,11 @@ const ruRU: Record<string, string> = {
   "settings.toolGroupingChanges": "Группировать изменения файлов",
   "settings.toolGroupingChangesDescription":
     "Объединять последовательные вызовы Write, Edit и ApplyPatch в раздел «Изменения».",
-  "settings.zcodeInteractionBehavior": "Поведение взаимодействия",
-  "settings.zcodeInteractionBehaviorDescription":
+  "settings.knowlensInteractionBehavior": "Поведение взаимодействия",
+  "settings.knowlensInteractionBehaviorDescription":
     "Пока KnowLens работает, добавлять последующие действия в очередь или направлять их на выполнение после следующего вызова инструмента.",
-  "settings.zcodeInteractionBehavior.option.queue": "Очередь",
-  "settings.zcodeInteractionBehavior.option.guide": "Направлять",
+  "settings.knowlensInteractionBehavior.option.queue": "Очередь",
+  "settings.knowlensInteractionBehavior.option.guide": "Направлять",
   "settings.askUserQuestionAutoResolution": "Автоматически продолжать вопросы",
   "settings.askUserQuestionAutoResolutionDescription":
     "Если включено, вопросы агента автоматически продолжаются через 5 минут без ответа. Если выключено, текущие и будущие вопросы ждут вашего ответа.",
@@ -3720,7 +3720,7 @@ const ruRU: Record<string, string> = {
   "settings.taskAutoArchiveDays.option.30": "Архивировать через 30 дней",
   "settings.dataBaseDir": "Путь хранения данных",
   "settings.dataBaseDirDescription":
-    "Корневая папка данных приложения (по умолчанию домашняя папка пользователя). Существующие данные будут скопированы в новое место. Суффикс .zcode/v2 изменить нельзя.",
+    "Корневая папка данных приложения (по умолчанию домашняя папка пользователя). Существующие данные будут скопированы в новое место. Суффикс .knowlens/v2 изменить нельзя.",
   "settings.dataBaseDirPlaceholder": "По умолчанию: домашняя папка пользователя",
   "settings.dataBaseDirBrowse": "Выбрать папку",
   "settings.dataBaseDirSave": "Сохранить",
@@ -5051,8 +5051,8 @@ const ruRU: Record<string, string> = {
   "sidebar.usage.plan.weekly": "Неделя",
   "sidebar.usage.plan.toolCalls": "Вызовы инструментов",
   "sidebar.usage.plan.mcp": "KnowLens MCP",
-  "sidebar.usage.plan.zcodeMcp": "KnowLens MCP",
-  "sidebar.usage.plan.zcodeMcpDescription": "Суммарная дневная квота встроенных MCP-плагинов KnowLens",
+  "sidebar.usage.plan.knowlensMcp": "KnowLens MCP",
+  "sidebar.usage.plan.knowlensMcpDescription": "Суммарная дневная квота встроенных MCP-плагинов KnowLens",
   "chat.planUsage.title": "Использование тарифа",
   "chat.planUsage.titleWithPlan": "Использование тарифа {plan}",
   "chat.planUsage.providerFallback": "Текущий провайдер",
@@ -5730,7 +5730,7 @@ const ruRU: Record<string, string> = {
   "settings.commands.description":
     "Управление файлами команд .md для KnowLens Agent. Команды вызываются в чате через /command-name.",
   "settings.commands.sourceFilterLabel": "Фильтр по источнику",
-  "settings.commands.source.zcodeAgent": "KnowLens Agent",
+  "settings.commands.source.knowlensAgent": "KnowLens Agent",
   "settings.commands.add": "Создать",
   "settings.commands.addNew": "Новая команда",
   "settings.commands.addDescription":
@@ -5822,9 +5822,9 @@ const ruRU: Record<string, string> = {
   "settings.hooks.title": "Хуки",
   "settings.workspaceFileSearch.title": "Область поиска в рабочем пространстве",
   "settings.workspaceFileSearch.description":
-    "Редактируйте правила .zcodeignore (синтаксис gitignore), ограничивающие поиск файлов в рабочем пространстве. Вступают в силу при следующем поиске после сохранения.",
+    "Редактируйте правила .knowlensignore (синтаксис gitignore), ограничивающие поиск файлов в рабочем пространстве. Вступают в силу при следующем поиске после сохранения.",
   "settings.workspaceFileSearch.templateHint":
-    "Файла .zcodeignore пока нет: ниже показан исходный вариант (копия .gitignore + исключения по умолчанию); в рабочее пространство он будет записан только после сохранения.",
+    "Файла .knowlensignore пока нет: ниже показан исходный вариант (копия .gitignore + исключения по умолчанию); в рабочее пространство он будет записан только после сохранения.",
   "settings.workspaceFileSearch.editorLabel":
     "Редактор правил исключения для поиска в рабочем пространстве",
   "settings.workspaceFileSearch.save": "Сохранить",
@@ -5838,7 +5838,7 @@ const ruRU: Record<string, string> = {
     "Не удалось применить операцию с разделом; проверьте логи",
   "settings.workspaceFileSearch.reveal": "Показать расположение файла",
   "settings.workspaceFileSearch.revealHint":
-    "Сначала сохраните; .zcodeignore находится в корне рабочего пространства",
+    "Сначала сохраните; .knowlensignore находится в корне рабочего пространства",
   "settings.workspaceFileSearch.unsaved": "Несохранённые изменения",
   "settings.workspaceFileSearch.noWorkspace":
     "Рабочее пространство не открыто, поэтому правила исключения для поиска настроить нельзя.",
@@ -5887,7 +5887,7 @@ const ruRU: Record<string, string> = {
   "settings.hooks.customJson": "JSON пользовательских полей",
   "settings.hooks.customJsonObjectError": "Пользовательские поля должны быть JSON-объектом.",
   "settings.hooks.customJsonParseError": "Не удалось разобрать JSON пользовательских полей.",
-  "settings.plugins.zcodeOnly": "Только KnowLens Agent",
+  "settings.plugins.knowlensOnly": "Только KnowLens Agent",
   "settingsSync.dialog.title": "Импорт настроек",
   "settingsSync.dialog.description":
     "Импортируются только отсутствующие элементы. Существующие настройки будут пропущены автоматически.",
@@ -5897,7 +5897,7 @@ const ruRU: Record<string, string> = {
   "settingsSync.action.importSelected": "Импортировать выбранное",
   "settingsSync.action.importing": "Импорт...",
   "settingsSync.action.finish": "Начать работу с KnowLens",
-  "settingsSync.agent.zcode": "KnowLens Agent",
+  "settingsSync.agent.knowlens": "KnowLens Agent",
   "settingsSync.agent.claudeCode": "Claude Code",
   "settingsSync.agent.codexCli": "Codex CLI",
   "settingsSync.agent.openCode": "OpenCode",
@@ -7165,7 +7165,7 @@ const ruRU: Record<string, string> = {
   "chat.toolCall.workflow.run.artifacts.nextVersion": "Следующая версия",
   "chat.toolCall.workflow.run.artifacts.open": "Открыть артефакт",
   // 动作。「下载」（存到用户挑的位置）仍缺席；「作为文件打开」
-  // 落的是宿主 ~/.zcode/tmp 下的副本，不是用户挑的位置。
+  // 落的是宿主 ~/.knowlens/tmp 下的副本，不是用户挑的位置。
   "chat.toolCall.workflow.run.artifacts.reveal": "Показать в рабочем пространстве",
   "chat.toolCall.workflow.run.artifacts.copy": "Копировать",
   "chat.toolCall.workflow.run.artifacts.copied": "Скопировано",
@@ -7694,51 +7694,51 @@ const ruRU: Record<string, string> = {
   "planTool.guidance.enterMode": "Включён режим планирования",
   "chat.permission.switchMode.placeholder": "План реализации",
   // KnowLens Agent
-  "zcode.unavailable": "ИИ-агент недоступен",
-  "zcode.initFailed": "Не удалось запустить ИИ-агента",
-  "zcode.error.TASK_OWNED_BY_OTHER_HOST": "Эта задача уже выполняется в другом подключённом окне.",
-  "zcode.error.STALE_TASK_OWNER_COMMAND":
+  "knowlens.unavailable": "ИИ-агент недоступен",
+  "knowlens.initFailed": "Не удалось запустить ИИ-агента",
+  "knowlens.error.TASK_OWNED_BY_OTHER_HOST": "Эта задача уже выполняется в другом подключённом окне.",
+  "knowlens.error.STALE_TASK_OWNER_COMMAND":
     "Это действие относится к более старому запуску и было проигнорировано.",
-  "zcode.error.NO_ACTIVE_TASK_OWNER": "Для этого действия нет активного владельца задачи.",
-  "zcode.error.OWNER_COMMAND_FAILED": "Владелец задачи не смог выполнить это действие.",
-  "zcode.error.MEDIA_BUDGET_CURRENT_ATTACHMENT_TOO_LARGE":
+  "knowlens.error.NO_ACTIVE_TASK_OWNER": "Для этого действия нет активного владельца задачи.",
+  "knowlens.error.OWNER_COMMAND_FAILED": "Владелец задачи не смог выполнить это действие.",
+  "knowlens.error.MEDIA_BUDGET_CURRENT_ATTACHMENT_TOO_LARGE":
     "Текущие вложения слишком велики для одного запроса. Удалите или сожмите вложения и повторите попытку.",
-  "zcode.error.MEDIA_BUDGET_CURRENT_IMAGE_TOO_LARGE":
+  "knowlens.error.MEDIA_BUDGET_CURRENT_IMAGE_TOO_LARGE":
     "Текущие изображения слишком велики. Удалите или сожмите изображения и повторите попытку.",
-  "zcode.error.MEDIA_BUDGET_CURRENT_VIDEO_TOO_LARGE":
+  "knowlens.error.MEDIA_BUDGET_CURRENT_VIDEO_TOO_LARGE":
     "Текущие видео слишком велики. Удалите или сожмите видео и повторите попытку.",
-  "zcode.error.ZCODE_RUNTIME_MODEL_UNAVAILABLE":
+  "knowlens.error.KNOWLENS_RUNTIME_MODEL_UNAVAILABLE":
     "Текущая модель больше недоступна. Чтобы продолжить, выберите доступную модель из текущего списка.",
-  "zcode.error.ZCODE_BIGMODEL_TEAM_PLAN_MEMBER_REQUIRED":
+  "knowlens.error.KNOWLENS_BIGMODEL_TEAM_PLAN_MEMBER_REQUIRED":
     "Текущая модель недоступна. Проверьте, добавлен ли текущий аккаунт в список участников проекта.",
-  "zcode.error.CLAUDE_UNKNOWN_COMMAND":
+  "knowlens.error.CLAUDE_UNKNOWN_COMMAND":
     "Claude Code не распознаёт {command}. Проверьте имя команды или переключитесь на агент/навык, который её поддерживает, и повторите попытку.",
-  "zcode.error.CLAUDE_UNKNOWN_COMMAND_WITH_ARGS":
+  "knowlens.error.CLAUDE_UNKNOWN_COMMAND_WITH_ARGS":
     "Claude Code не распознаёт {command} (аргументы: {args}). Проверьте имя команды или переключитесь на агент/навык, который её поддерживает, и повторите попытку.",
-  "zcode.error.providerBusiness.1006": "Сеанс входа истёк. Войдите снова.",
-  "zcode.error.providerBusiness.1005":
+  "knowlens.error.providerBusiness.1006": "Сеанс входа истёк. Войдите снова.",
+  "knowlens.error.providerBusiness.1005":
     "Сегодняшняя квота бесплатного тарифа израсходована. Перейдите на подписку Coding Plan или другую модель либо дождитесь сброса квоты.",
-  "zcode.error.providerBusiness.3006":
+  "knowlens.error.providerBusiness.3006":
     "Текущая модель не входит в этот тариф. Переключитесь на разрешённую модель и повторите попытку.",
-  "zcode.error.providerBusiness.3002":
+  "knowlens.error.providerBusiness.3002":
     "Вы отправляете запросы слишком часто. Повторите попытку позже.",
-  "zcode.error.providerBusiness.3001":
+  "knowlens.error.providerBusiness.3001":
     "Недопустимые параметры запроса. Проверьте ввод и повторите попытку.",
-  "zcode.error.providerBusiness.3008":
+  "knowlens.error.providerBusiness.3008":
     "Система занята. Смените модель, перейдите на подписку Coding Plan или повторите попытку позже.",
-  "zcode.error.providerBusiness.3009":
+  "knowlens.error.providerBusiness.3009":
     "Система занята. Смените модель, перейдите на подписку Coding Plan или повторите попытку позже.",
-  "zcode.error.providerBusiness.3010":
+  "knowlens.error.providerBusiness.3010":
     "Система занята. Смените модель, перейдите на подписку Coding Plan или повторите попытку позже.",
-  "zcode.error.providerBusiness.3102":
+  "knowlens.error.providerBusiness.3102":
     "Ваше устройство было не в сети, когда задача дошла до начала очереди. Квота возвращена. Оставайтесь в сети и создайте новую задачу на время простоя.",
-  "zcode.error.providerBusiness.3106":
+  "knowlens.error.providerBusiness.3106":
     "Этот запуск превысил максимальное время одного запуска. Создайте новую задачу на время простоя, чтобы продолжить.",
-  "zcode.error.offPeakTicketExpired":
+  "knowlens.error.offPeakTicketExpired":
     "Эту задачу на время простоя продолжить нельзя. Создайте новую.",
-  "zcode.error.providerBusiness.2007":
+  "knowlens.error.providerBusiness.2007":
     "Вышестоящий сервис временно недоступен. Повторите попытку позже.",
-  "zcode.error.providerBusiness.429":
+  "knowlens.error.providerBusiness.429":
     "Вы отправляете запросы слишком часто. Повторите попытку позже.",
   // Debug info bar
   "debugInfo.taskId": "ID задачи",
@@ -8646,7 +8646,7 @@ const ruRU: Record<string, string> = {
   "globalNotice.highspeed.speedSummary": "HighSpeed · {duration}",
   "globalNotice.highspeed.lessWaiting": "На {percent}% меньше ожидания",
   "globalNotice.highspeed.copySummary":
-    "Я воспользовался картой KnowLens Highspeed и сэкономил {duration} с. Попробуйте и вы. Скачать KnowLens: https://zcode.z.ai",
+    "Я воспользовался картой KnowLens Highspeed и сэкономил {duration} с. Попробуйте и вы. Скачать KnowLens: https://knowlens.local",
   "globalNotice.highspeed.imageSummary": "Токенов: {tokens} · сэкономлено {duration} с",
   "globalNotice.highspeed.close": "Закрыть карточку Highspeed",
   "remoteSync.title": "Синхронизация данных",
@@ -8657,7 +8657,7 @@ const ruRU: Record<string, string> = {
   "remoteSync.device.status.online": "Подключено",
   "remoteSync.empty.title": "Нет подключённых устройств",
   "remoteSync.empty.description":
-    "Подключите устройство SSH, WSL или Docker, чтобы отправить конфигурацию этого устройства в его каталог ~/.zcode.",
+    "Подключите устройство SSH, WSL или Docker, чтобы отправить конфигурацию этого устройства в его каталог ~/.knowlens.",
   "remoteSync.empty.connect": "Подключить удалённое устройство",
   "remoteSync.device.neverSynced": "Ещё не синхронизировано",
   "remoteSync.device.lastSynced.today": "Синхронизировано сегодня в {time}",
@@ -8724,7 +8724,7 @@ const ruRU: Record<string, string> = {
   "remoteSync.blocked.compatDirectory":
     "Удалённый элемент находится в каталоге совместимости ~/.agents, перезаписать его нельзя",
   "remoteSync.blocked.externalDirectory":
-    "Удалённый плагин с тем же именем находится вне ~/.zcode/plugins (например, рабочая копия для разработки), обновить его нельзя",
+    "Удалённый плагин с тем же именем находится вне ~/.knowlens/plugins (например, рабочая копия для разработки), обновить его нельзя",
   "remoteSync.blocked.targetCompatConfig":
     "Удалённое устройство использует конфигурацию совместимости ~/.agents; отправка отключит её",
   "remoteSync.blocked.sourceRemoved": "Источник удалён, синхронизация невозможна",

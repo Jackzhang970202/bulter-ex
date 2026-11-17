@@ -5,7 +5,7 @@ import { pathToFileURL } from "node:url";
 import { defineConfig, loadEnv, type Plugin } from "vite";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
-import { resolveZCodeEndpointOrigin } from "@zcode/shared/zcodeEndpoint";
+import { resolveKnowLensEndpointOrigin } from "@knowlens/shared/knowlensEndpoint";
 import { pdfJsCMapsPlugin } from "../ui/vite/pdfJsCMapsPlugin.js";
 import { getBuildMetadata } from "./scripts/build-metadata.mjs";
 import { resolveDesktopProductFlavor } from "./scripts/desktop-product-identity.mjs";
@@ -56,7 +56,7 @@ export const desktopRendererDependencyAliases = {
   "lucide-react": resolveInstalledPackageRoot("lucide-react"),
 } as const;
 
-function resolveZCodeEnv(value: string | undefined): "test" | "production" {
+function resolveKnowLensEnv(value: string | undefined): "test" | "production" {
   return value?.trim().toLowerCase() === "production" ? "production" : "test";
 }
 
@@ -82,7 +82,7 @@ function createE2EUIRendererCoveragePlugin(repoRoot: string): Plugin {
   );
 
   return {
-    name: "zcode:e2e-ui-source-coverage",
+    name: "knowlens:e2e-ui-source-coverage",
     enforce: "pre",
     transform(sourceCode, id, options) {
       if (options?.ssr || id.startsWith("\0")) {
@@ -153,7 +153,7 @@ function stripViteRequestQuery(id: string) {
 function createReactScanDevPlugin(): Plugin {
   const scriptPath = normalizePathForVite(desktopRequire.resolve("react-scan/dist/auto.global.js"));
   return {
-    name: "zcode:react-scan",
+    name: "knowlens:react-scan",
     apply: "serve",
     transformIndexHtml: {
       order: "post",
@@ -167,32 +167,32 @@ function createReactScanDevPlugin(): Plugin {
 }
 
 export default defineConfig(({ command, mode }) => {
-  // `.env*` 只提供链接常量；当前产品环境由启动脚本或 CI 注入 ZCODE_ENV。
+  // `.env*` 只提供链接常量；当前产品环境由启动脚本或 CI 注入 KNOWLENS_ENV。
   const env = loadEnv(mode, "../..", "");
   const repoRoot = resolve(__dirname, "../..");
-  const zcodeEnv = resolveZCodeEnv(env.ZCODE_ENV);
+  const knowlensEnv = resolveKnowLensEnv(env.KNOWLENS_ENV);
   // 安装包身份与后端环境分轴；renderer 用它决定是否展示更新入口。
-  const zcodeProductFlavor = resolveDesktopProductFlavor({
+  const knowlensProductFlavor = resolveDesktopProductFlavor({
     ...process.env,
     ...env,
-    ZCODE_ENV: zcodeEnv,
+    KNOWLENS_ENV: knowlensEnv,
   });
   const e2eCoverageEnabled =
-    env.ZCODE_E2E_COVERAGE === "1" || process.env.ZCODE_E2E_COVERAGE === "1";
+    env.KNOWLENS_E2E_COVERAGE === "1" || process.env.KNOWLENS_E2E_COVERAGE === "1";
   const e2eStoreBridgeEnabled =
-    env.VITE_ZCODE_E2E_STORE_BRIDGE === "1" || process.env.VITE_ZCODE_E2E_STORE_BRIDGE === "1";
-  const zcodeEndpointOrigin = resolveZCodeEndpointOrigin({
-    env: zcodeEnv,
+    env.VITE_KNOWLENS_E2E_STORE_BRIDGE === "1" || process.env.VITE_KNOWLENS_E2E_STORE_BRIDGE === "1";
+  const knowlensEndpointOrigin = resolveKnowLensEndpointOrigin({
+    env: knowlensEnv,
     envBaseOrigin:
-      env.ZCODE_BASE_URL ??
-      env.ZCODE_ENDPOINT_ORIGIN ??
-      (zcodeEnv === "production" ? env.ZCODE_PRODUCTION_BASE_URL : env.ZCODE_TEST_BASE_URL),
+      env.KNOWLENS_BASE_URL ??
+      env.KNOWLENS_ENDPOINT_ORIGIN ??
+      (knowlensEnv === "production" ? env.KNOWLENS_PRODUCTION_BASE_URL : env.KNOWLENS_TEST_BASE_URL),
   });
   const codingPlanWebviewOrigin =
     env.VITE_CODING_PLAN_WEBVIEW_ORIGIN ?? process.env.VITE_CODING_PLAN_WEBVIEW_ORIGIN ?? "";
   const plugins = [
-    // 仅开发服务器装配，所有 build 都不注入；后端 ZCODE_ENV 不决定是否开启开发工具。
-    ...(command === "serve" && mode !== "production" && env.ZCODE_REACT_SCAN !== "0"
+    // 仅开发服务器装配，所有 build 都不注入；后端 KNOWLENS_ENV 不决定是否开启开发工具。
+    ...(command === "serve" && mode !== "production" && env.KNOWLENS_REACT_SCAN !== "0"
       ? [createReactScanDevPlugin()]
       : []),
     ...(e2eCoverageEnabled ? [createE2EUIRendererCoveragePlugin(repoRoot)] : []),
@@ -221,23 +221,23 @@ export default defineConfig(({ command, mode }) => {
     },
     server: { port: 5174, strictPort: true },
     define: {
-      __ZCODE_VERSION__: JSON.stringify(buildMetadata.appVersion),
-      __ZCODE_MIN_COMPATIBLE_VERSION__: JSON.stringify(buildMetadata.minCompatibleVersion),
-      __ZCODE_COMMIT__: JSON.stringify(buildMetadata.buildCommitId),
-      __ZCODE_BUILD_TIME__: JSON.stringify(buildMetadata.buildTime),
-      __ZCODE_ENV__: JSON.stringify(zcodeEnv),
-      __ZCODE_PRODUCT_FLAVOR__: JSON.stringify(zcodeProductFlavor),
+      __KNOWLENS_VERSION__: JSON.stringify(buildMetadata.appVersion),
+      __KNOWLENS_MIN_COMPATIBLE_VERSION__: JSON.stringify(buildMetadata.minCompatibleVersion),
+      __KNOWLENS_COMMIT__: JSON.stringify(buildMetadata.buildCommitId),
+      __KNOWLENS_BUILD_TIME__: JSON.stringify(buildMetadata.buildTime),
+      __KNOWLENS_ENV__: JSON.stringify(knowlensEnv),
+      __KNOWLENS_PRODUCT_FLAVOR__: JSON.stringify(knowlensProductFlavor),
       ...buildTimeConfigDefines,
-      __ZCODE_LOCAL_DEVELOPMENT_RUNTIME__: JSON.stringify(mode !== "production"),
-      "import.meta.env.VITE_ZCODE_BASE_URL": JSON.stringify(zcodeEndpointOrigin),
-      // 兼容旧 renderer 读取名；新代码统一读 VITE_ZCODE_BASE_URL。
-      "import.meta.env.VITE_ZCODE_ENDPOINT_ORIGIN": JSON.stringify(zcodeEndpointOrigin),
+      __KNOWLENS_LOCAL_DEVELOPMENT_RUNTIME__: JSON.stringify(mode !== "production"),
+      "import.meta.env.VITE_KNOWLENS_BASE_URL": JSON.stringify(knowlensEndpointOrigin),
+      // 兼容旧 renderer 读取名；新代码统一读 VITE_KNOWLENS_BASE_URL。
+      "import.meta.env.VITE_KNOWLENS_ENDPOINT_ORIGIN": JSON.stringify(knowlensEndpointOrigin),
       "import.meta.env.VITE_CODING_PLAN_WEBVIEW_ORIGIN": JSON.stringify(codingPlanWebviewOrigin),
       "import.meta.env.VITE_REWARDS_WEBVIEW_ORIGIN": JSON.stringify(
         env.VITE_REWARDS_WEBVIEW_ORIGIN ?? process.env.VITE_REWARDS_WEBVIEW_ORIGIN ?? "",
       ),
-      // Bugfix: E2E store bridge 只能由 WDIO 专用变量打开，避免把 ZCODE_ENV=test 产品环境误当成测试运行态。
-      "import.meta.env.VITE_ZCODE_E2E_STORE_BRIDGE": JSON.stringify(
+      // Bugfix: E2E store bridge 只能由 WDIO 专用变量打开，避免把 KNOWLENS_ENV=test 产品环境误当成测试运行态。
+      "import.meta.env.VITE_KNOWLENS_E2E_STORE_BRIDGE": JSON.stringify(
         e2eStoreBridgeEnabled ? "1" : "",
       ),
     },
@@ -263,7 +263,7 @@ export default defineConfig(({ command, mode }) => {
           index: resolve(__dirname, "src/renderer/index.html"),
           "resource-manager": resolve(__dirname, "src/renderer/resource-manager.html"),
           "cua-permission-panel": resolve(__dirname, "src/renderer/cua-permission-panel.html"),
-          // 插件 UI 沙箱的受信 shell，经 zcode-sandbox:// 提供
+          // 插件 UI 沙箱的受信 shell，经 knowlens-sandbox:// 提供
           "plugin-sandbox": resolve(__dirname, "src/renderer/plugin-sandbox.html"),
         },
       },

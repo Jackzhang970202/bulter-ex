@@ -1,15 +1,15 @@
-import { Emitter, type Event } from "@zcode/rpc";
-import { ESTIMATED_TOKEN_CHAR_DIVISOR, calculateOutputTps } from "@zcode/shared";
+import { Emitter, type Event } from "@knowlens/rpc";
+import { ESTIMATED_TOKEN_CHAR_DIVISOR, calculateOutputTps } from "@knowlens/shared";
 import {
   GENERATION_STREAMING_PUSH_INTERVAL_MS,
   type GenerationMetrics,
   type WorkspaceRef,
-} from "@zcode/shared/extension-host";
+} from "@knowlens/shared/extension-host";
 import type {
   ConversationTelemetryFact,
   ModelRequestMetricsFact,
-} from "@zcode/shared/zcode-protocol-v4";
-import type { IZCodeAgentService } from "#src/zcode-agent/zcodeAgent.js";
+} from "@knowlens/shared/knowlens-protocol-v4";
+import type { IKnowLensAgentService } from "#src/knowlens-agent/knowlensAgent.js";
 import type { ServiceLogger } from "#src/logger/serviceLogger.js";
 import {
   createWorkspaceSubscriptions,
@@ -42,7 +42,7 @@ export interface GenerationPump {
 
 export function createGenerationPump(deps: {
   agent: Pick<
-    IZCodeAgentService,
+    IKnowLensAgentService,
     "onDynamicConversationTelemetryFact" | "onDynamicModelRequestMetrics"
   >;
   workbench: WorkbenchState;

@@ -55,8 +55,8 @@
       );
     </script>
     <script>
-      // 页面只经 window.zcode 读写；window.zcode 是不可配置的全局属性，顶层不再声明同名变量。
-      const host = window.zcode;
+      // 页面只经 window.knowlens 读写；window.knowlens 是不可配置的全局属性，顶层不再声明同名变量。
+      const host = window.knowlens;
       const applyHostStyles = () => {
         const variables = host.hostContext?.styles?.variables ?? {};
         for (const [name, value] of Object.entries(variables)) {

@@ -6,8 +6,8 @@
  */
 import { useEffect, useRef } from "react";
 import { useState } from "react";
-import type { AppSettings } from "@zcode/shared";
-import type { ISettingService } from "@zcode/services";
+import type { AppSettings } from "@knowlens/shared";
+import type { ISettingService } from "@knowlens/services";
 import { readPersistedWorkspaceSessionEntries } from "@/lib/remoteWorkspaceHistory.js";
 import { useTabStoreApi } from "../store/TabStoreProvider.js";
 import { isWorkspaceTab, type TabStoreState } from "../store/tabStore.js";

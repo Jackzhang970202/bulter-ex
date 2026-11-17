@@ -754,7 +754,7 @@ const koKR: Record<string, string> = {
   "manualClaimPlan.claim.share.copyImageSucceeded": "이미지가 복사되었습니다",
   "manualClaimPlan.claim.share.actionFailed": "공유 작업에 실패했습니다. 다시 시도하세요.",
   "manualClaimPlan.claim.share.twitterText":
-    "KnowLens에서 {subtitle}을(를) 받았어요. KnowLens를 다운로드하고 설치해서 받아 보세요. https://zcode.z.ai",
+    "KnowLens에서 {subtitle}을(를) 받았어요. KnowLens를 다운로드하고 설치해서 받아 보세요. https://knowlens.local",
   "manualClaimPlan.claim.share.twitterTextLabel": "Twitter/X 게시물 텍스트",
   // Common
   "common.loading": "로드 중...",
@@ -1258,7 +1258,7 @@ const koKR: Record<string, string> = {
   "bots.setup.guide.webhook.bind.2":
     '페이로드에는 최소한 이 botId, 고정된 userId, `chatType: "private"`가 포함되어야 하며, text는 {command}(으)로 설정해야 합니다.',
   "bots.setup.guide.webhook.bind.3":
-    "봇이 시크릿을 사용하는 경우 `x-zcode-bot-secret`도 함께 보낸 다음, 바인딩에 성공하면 이곳으로 돌아오세요.",
+    "봇이 시크릿을 사용하는 경우 `x-knowlens-bot-secret`도 함께 보낸 다음, 바인딩에 성공하면 이곳으로 돌아오세요.",
   "bots.setup.footer.choose": "계속하려면 지원되는 봇을 선택하세요.",
   "bots.setup.footer.create": "바인딩 전에 연결 테스트를 통과해야 합니다.",
   "bots.setup.testSuccess": "연결 테스트 통과",
@@ -2866,7 +2866,7 @@ const koKR: Record<string, string> = {
   "remote.connectingConfirmTitle": "현재 연결을 중지하시겠습니까?",
   "remote.sourceServerInstallTitle": "KnowLens Server 설치 필요",
   "remote.sourceServerInstallDescription":
-    "KnowLens가 일치하는 릴리스를 업로드하여 ~/.zcode/server에 설치하고 원격 서비스를 시작합니다. 기존 레거시 원격 파일은 보존됩니다.",
+    "KnowLens가 일치하는 릴리스를 업로드하여 ~/.knowlens/server에 설치하고 원격 서비스를 시작합니다. 기존 레거시 원격 파일은 보존됩니다.",
   "remote.sourceServerInstallConfirm": "설치 후 계속",
   "remote.installTarget": "대상 계정",
   "remote.installVersion": "설치 버전",
@@ -3610,11 +3610,11 @@ const koKR: Record<string, string> = {
   "settings.toolGroupingChanges": "파일 변경 그룹화",
   "settings.toolGroupingChangesDescription":
     "연속된 Write, Edit, ApplyPatch 호출을 변경 사항 섹션으로 묶습니다.",
-  "settings.zcodeInteractionBehavior": "상호 작용 방식",
-  "settings.zcodeInteractionBehaviorDescription":
+  "settings.knowlensInteractionBehavior": "상호 작용 방식",
+  "settings.knowlensInteractionBehaviorDescription":
     "KnowLens가 실행 중일 때 후속 동작을 대기열에 추가하거나, 다음 도구 호출 후 실행되도록 안내합니다.",
-  "settings.zcodeInteractionBehavior.option.queue": "대기열",
-  "settings.zcodeInteractionBehavior.option.guide": "안내",
+  "settings.knowlensInteractionBehavior.option.queue": "대기열",
+  "settings.knowlensInteractionBehavior.option.guide": "안내",
   "settings.askUserQuestionAutoResolution": "질문 자동 계속",
   "settings.askUserQuestionAutoResolutionDescription":
     "켜면 에이전트의 질문에 5분 동안 답하지 않을 경우 자동으로 계속합니다. 끄면 현재 및 이후 질문이 응답을 기다립니다.",
@@ -3649,7 +3649,7 @@ const koKR: Record<string, string> = {
   "settings.taskAutoArchiveDays.option.30": "30일 후 보관",
   "settings.dataBaseDir": "데이터 저장 경로",
   "settings.dataBaseDirDescription":
-    "앱 데이터의 루트 디렉터리입니다(기본값: 사용자 홈 디렉터리). 기존 데이터가 새 위치로 복사됩니다. .zcode/v2 접미사는 변경할 수 없습니다.",
+    "앱 데이터의 루트 디렉터리입니다(기본값: 사용자 홈 디렉터리). 기존 데이터가 새 위치로 복사됩니다. .knowlens/v2 접미사는 변경할 수 없습니다.",
   "settings.dataBaseDirPlaceholder": "기본값: 사용자 홈 디렉터리",
   "settings.dataBaseDirBrowse": "폴더 선택",
   "settings.dataBaseDirSave": "저장",
@@ -4945,8 +4945,8 @@ const koKR: Record<string, string> = {
   "sidebar.usage.plan.weekly": "주간",
   "sidebar.usage.plan.toolCalls": "도구 호출",
   "sidebar.usage.plan.mcp": "KnowLens MCP",
-  "sidebar.usage.plan.zcodeMcp": "KnowLens MCP",
-  "sidebar.usage.plan.zcodeMcpDescription": "KnowLens 내장 플러그인 MCP의 일일 통합 할당량",
+  "sidebar.usage.plan.knowlensMcp": "KnowLens MCP",
+  "sidebar.usage.plan.knowlensMcpDescription": "KnowLens 내장 플러그인 MCP의 일일 통합 할당량",
   "chat.planUsage.title": "플랜 사용량",
   "chat.planUsage.titleWithPlan": "{plan} 플랜 사용량",
   "chat.planUsage.providerFallback": "현재 공급자",
@@ -5618,7 +5618,7 @@ const koKR: Record<string, string> = {
   "settings.commands.description":
     "KnowLens Agent의 .md 명령 파일을 관리합니다. 채팅에서 /command-name으로 명령을 호출할 수 있습니다.",
   "settings.commands.sourceFilterLabel": "출처 필터",
-  "settings.commands.source.zcodeAgent": "KnowLens Agent",
+  "settings.commands.source.knowlensAgent": "KnowLens Agent",
   "settings.commands.add": "새로 만들기",
   "settings.commands.addNew": "새 명령",
   "settings.commands.addDescription":
@@ -5708,9 +5708,9 @@ const koKR: Record<string, string> = {
   "settings.hooks.title": "훅",
   "settings.workspaceFileSearch.title": "워크스페이스 검색 범위",
   "settings.workspaceFileSearch.description":
-    "워크스페이스 파일 검색 범위를 정하는 .zcodeignore 규칙(gitignore 구문)을 편집합니다. 저장 후 다음 검색부터 적용됩니다.",
+    "워크스페이스 파일 검색 범위를 정하는 .knowlensignore 규칙(gitignore 구문)을 편집합니다. 저장 후 다음 검색부터 적용됩니다.",
   "settings.workspaceFileSearch.templateHint":
-    ".zcodeignore가 아직 없습니다. 아래 내용은 초기 미리 보기(.gitignore 복사본 + 기본 제외 항목)이며, 저장한 후에만 워크스페이스에 기록됩니다.",
+    ".knowlensignore가 아직 없습니다. 아래 내용은 초기 미리 보기(.gitignore 복사본 + 기본 제외 항목)이며, 저장한 후에만 워크스페이스에 기록됩니다.",
   "settings.workspaceFileSearch.editorLabel": "워크스페이스 검색 무시 규칙 편집기",
   "settings.workspaceFileSearch.save": "저장",
   "settings.workspaceFileSearch.saved": "저장되었습니다. 다음 검색부터 적용됩니다",
@@ -5722,7 +5722,7 @@ const koKR: Record<string, string> = {
     "섹션 작업을 적용하지 못했습니다. 로그를 확인하세요",
   "settings.workspaceFileSearch.reveal": "파일 위치 표시",
   "settings.workspaceFileSearch.revealHint":
-    "먼저 저장하세요. .zcodeignore는 워크스페이스 루트에 있습니다",
+    "먼저 저장하세요. .knowlensignore는 워크스페이스 루트에 있습니다",
   "settings.workspaceFileSearch.unsaved": "저장되지 않은 변경 사항",
   "settings.workspaceFileSearch.noWorkspace":
     "열린 워크스페이스가 없어 검색 무시 규칙을 구성할 수 없습니다.",
@@ -5770,7 +5770,7 @@ const koKR: Record<string, string> = {
   "settings.hooks.customJson": "사용자 지정 필드 JSON",
   "settings.hooks.customJsonObjectError": "사용자 지정 필드는 JSON 객체여야 합니다.",
   "settings.hooks.customJsonParseError": "사용자 지정 필드 JSON을 구문 분석하지 못했습니다.",
-  "settings.plugins.zcodeOnly": "KnowLens Agent 전용",
+  "settings.plugins.knowlensOnly": "KnowLens Agent 전용",
   "settingsSync.dialog.title": "설정 가져오기",
   "settingsSync.dialog.description": "없는 항목만 가져옵니다. 기존 설정은 자동으로 건너뜁니다.",
   "settingsSync.action.skip": "나중에",
@@ -5779,7 +5779,7 @@ const koKR: Record<string, string> = {
   "settingsSync.action.importSelected": "선택 항목 가져오기",
   "settingsSync.action.importing": "가져오는 중...",
   "settingsSync.action.finish": "KnowLens 사용 시작",
-  "settingsSync.agent.zcode": "KnowLens Agent",
+  "settingsSync.agent.knowlens": "KnowLens Agent",
   "settingsSync.agent.claudeCode": "Claude Code",
   "settingsSync.agent.codexCli": "Codex CLI",
   "settingsSync.agent.openCode": "OpenCode",
@@ -7027,7 +7027,7 @@ const koKR: Record<string, string> = {
   "chat.toolCall.workflow.run.artifacts.nextVersion": "다음 버전",
   "chat.toolCall.workflow.run.artifacts.open": "산출물 열기",
   // 动作。「下载」（存到用户挑的位置）仍缺席；「作为文件打开」
-  // 落的是宿主 ~/.zcode/tmp 下的副本，不是用户挑的位置。
+  // 落的是宿主 ~/.knowlens/tmp 下的副本，不是用户挑的位置。
   "chat.toolCall.workflow.run.artifacts.reveal": "워크스페이스에서 표시",
   "chat.toolCall.workflow.run.artifacts.copy": "복사",
   "chat.toolCall.workflow.run.artifacts.copied": "복사됨",
@@ -7548,50 +7548,50 @@ const koKR: Record<string, string> = {
   "planTool.guidance.enterMode": "계획 모드에 진입했습니다",
   "chat.permission.switchMode.placeholder": "구현 계획",
   // KnowLens Agent
-  "zcode.unavailable": "AI 에이전트를 사용할 수 없습니다",
-  "zcode.initFailed": "AI 에이전트를 시작하지 못했습니다",
-  "zcode.error.TASK_OWNED_BY_OTHER_HOST": "이 작업은 이미 연결된 다른 보기에서 실행 중입니다.",
-  "zcode.error.STALE_TASK_OWNER_COMMAND": "이 작업은 이전 실행에 속하므로 무시되었습니다.",
-  "zcode.error.NO_ACTIVE_TASK_OWNER": "이 작업에 사용할 수 있는 활성 작업 소유자가 없습니다.",
-  "zcode.error.OWNER_COMMAND_FAILED": "작업 소유자가 이 작업을 완료할 수 없습니다.",
-  "zcode.error.MEDIA_BUDGET_CURRENT_ATTACHMENT_TOO_LARGE":
+  "knowlens.unavailable": "AI 에이전트를 사용할 수 없습니다",
+  "knowlens.initFailed": "AI 에이전트를 시작하지 못했습니다",
+  "knowlens.error.TASK_OWNED_BY_OTHER_HOST": "이 작업은 이미 연결된 다른 보기에서 실행 중입니다.",
+  "knowlens.error.STALE_TASK_OWNER_COMMAND": "이 작업은 이전 실행에 속하므로 무시되었습니다.",
+  "knowlens.error.NO_ACTIVE_TASK_OWNER": "이 작업에 사용할 수 있는 활성 작업 소유자가 없습니다.",
+  "knowlens.error.OWNER_COMMAND_FAILED": "작업 소유자가 이 작업을 완료할 수 없습니다.",
+  "knowlens.error.MEDIA_BUDGET_CURRENT_ATTACHMENT_TOO_LARGE":
     "현재 첨부 파일이 한 번의 요청에 비해 너무 큽니다. 첨부 파일을 제거하거나 압축한 후 다시 시도하세요.",
-  "zcode.error.MEDIA_BUDGET_CURRENT_IMAGE_TOO_LARGE":
+  "knowlens.error.MEDIA_BUDGET_CURRENT_IMAGE_TOO_LARGE":
     "현재 이미지 첨부 파일이 너무 큽니다. 이미지를 제거하거나 압축한 후 다시 시도하세요.",
-  "zcode.error.MEDIA_BUDGET_CURRENT_VIDEO_TOO_LARGE":
+  "knowlens.error.MEDIA_BUDGET_CURRENT_VIDEO_TOO_LARGE":
     "현재 동영상 첨부 파일이 너무 큽니다. 동영상을 제거하거나 압축한 후 다시 시도하세요.",
-  "zcode.error.ZCODE_RUNTIME_MODEL_UNAVAILABLE":
+  "knowlens.error.KNOWLENS_RUNTIME_MODEL_UNAVAILABLE":
     "현재 모델을 더 이상 사용할 수 없습니다. 계속하려면 현재 모델 목록에서 사용 가능한 모델을 선택하세요.",
-  "zcode.error.ZCODE_BIGMODEL_TEAM_PLAN_MEMBER_REQUIRED":
+  "knowlens.error.KNOWLENS_BIGMODEL_TEAM_PLAN_MEMBER_REQUIRED":
     "현재 모델을 사용할 수 없습니다. 현재 계정이 프로젝트 구성원 목록에 추가되었는지 확인하세요.",
-  "zcode.error.CLAUDE_UNKNOWN_COMMAND":
+  "knowlens.error.CLAUDE_UNKNOWN_COMMAND":
     "Claude Code가 {command}을(를) 인식하지 못합니다. 명령 이름을 확인하거나, 이를 지원하는 에이전트/스킬로 전환한 후 다시 시도하세요.",
-  "zcode.error.CLAUDE_UNKNOWN_COMMAND_WITH_ARGS":
+  "knowlens.error.CLAUDE_UNKNOWN_COMMAND_WITH_ARGS":
     "Claude Code가 {command}(인수: {args})을(를) 인식하지 못합니다. 명령 이름을 확인하거나, 이를 지원하는 에이전트/스킬로 전환한 후 다시 시도하세요.",
-  "zcode.error.providerBusiness.1006": "로그인 세션이 만료되었습니다. 다시 로그인하세요.",
-  "zcode.error.providerBusiness.1005":
+  "knowlens.error.providerBusiness.1006": "로그인 세션이 만료되었습니다. 다시 로그인하세요.",
+  "knowlens.error.providerBusiness.1005":
     "오늘의 무료 플랜 할당량을 모두 사용했습니다. Coding Plan 구독이나 다른 모델로 전환하거나 할당량이 초기화될 때까지 기다리세요.",
-  "zcode.error.providerBusiness.3006":
+  "knowlens.error.providerBusiness.3006":
     "현재 모델은 이 플랜에 포함되어 있지 않습니다. 허용된 모델로 전환한 후 다시 시도하세요.",
-  "zcode.error.providerBusiness.3002":
+  "knowlens.error.providerBusiness.3002":
     "요청을 너무 빠르게 보내고 있습니다. 잠시 후 다시 시도하세요.",
-  "zcode.error.providerBusiness.3001":
+  "knowlens.error.providerBusiness.3001":
     "요청 매개변수가 올바르지 않습니다. 입력을 확인한 후 다시 시도하세요.",
-  "zcode.error.providerBusiness.3008":
+  "knowlens.error.providerBusiness.3008":
     "시스템이 혼잡합니다. 모델을 전환하거나, Coding Plan 구독으로 전환하거나, 잠시 후 다시 시도하세요.",
-  "zcode.error.providerBusiness.3009":
+  "knowlens.error.providerBusiness.3009":
     "시스템이 혼잡합니다. 모델을 전환하거나, Coding Plan 구독으로 전환하거나, 잠시 후 다시 시도하세요.",
-  "zcode.error.providerBusiness.3010":
+  "knowlens.error.providerBusiness.3010":
     "시스템이 혼잡합니다. 모델을 전환하거나, Coding Plan 구독으로 전환하거나, 잠시 후 다시 시도하세요.",
-  "zcode.error.providerBusiness.3102":
+  "knowlens.error.providerBusiness.3102":
     "이 작업이 대기열 맨 앞에 도달했을 때 기기가 오프라인 상태였습니다. 할당량은 반환되었습니다. 기기를 온라인 상태로 유지하고 새 유휴 시간 작업을 만드세요.",
-  "zcode.error.providerBusiness.3106":
+  "knowlens.error.providerBusiness.3106":
     "이번 실행이 1회 최대 실행 시간을 초과했습니다. 계속하려면 새 유휴 시간 작업을 만드세요.",
-  "zcode.error.offPeakTicketExpired":
+  "knowlens.error.offPeakTicketExpired":
     "이 유휴 시간 작업은 더 이상 계속할 수 없습니다. 새 유휴 시간 작업을 만드세요.",
-  "zcode.error.providerBusiness.2007":
+  "knowlens.error.providerBusiness.2007":
     "업스트림 서비스를 일시적으로 사용할 수 없습니다. 잠시 후 다시 시도하세요.",
-  "zcode.error.providerBusiness.429":
+  "knowlens.error.providerBusiness.429":
     "요청을 너무 빠르게 보내고 있습니다. 잠시 후 다시 시도하세요.",
   // Debug info bar
   "debugInfo.taskId": "작업 ID",
@@ -8488,7 +8488,7 @@ const koKR: Record<string, string> = {
   "globalNotice.highspeed.speedSummary": "HighSpeed · {duration}",
   "globalNotice.highspeed.lessWaiting": "대기 시간 {percent}% 단축",
   "globalNotice.highspeed.copySummary":
-    "KnowLens Highspeed 카드로 {duration}초를 절약했습니다. 한번 사용해 보세요. KnowLens 다운로드 https://zcode.z.ai",
+    "KnowLens Highspeed 카드로 {duration}초를 절약했습니다. 한번 사용해 보세요. KnowLens 다운로드 https://knowlens.local",
   "globalNotice.highspeed.imageSummary": "{tokens} 토큰 · {duration}초 절약",
   "globalNotice.highspeed.close": "Highspeed 공유 카드 닫기",
   "remoteSync.title": "데이터 동기화",
@@ -8499,7 +8499,7 @@ const koKR: Record<string, string> = {
   "remoteSync.device.status.online": "연결됨",
   "remoteSync.empty.title": "연결된 기기가 없습니다",
   "remoteSync.empty.description":
-    "SSH, WSL 또는 Docker 기기를 연결하여 이 기기의 구성을 해당 기기의 ~/.zcode 디렉터리로 푸시하세요.",
+    "SSH, WSL 또는 Docker 기기를 연결하여 이 기기의 구성을 해당 기기의 ~/.knowlens 디렉터리로 푸시하세요.",
   "remoteSync.empty.connect": "원격 기기 연결",
   "remoteSync.device.neverSynced": "아직 동기화되지 않음",
   "remoteSync.device.lastSynced.today": "오늘 {time}에 동기화됨",
@@ -8564,7 +8564,7 @@ const koKR: Record<string, string> = {
   "remoteSync.blocked.compatDirectory":
     "원격 항목이 ~/.agents 호환 디렉터리에 있어 덮어쓸 수 없습니다",
   "remoteSync.blocked.externalDirectory":
-    "같은 이름의 원격 플러그인이 ~/.zcode/plugins 외부(예: 개발용 체크아웃)에 있어 업데이트할 수 없습니다",
+    "같은 이름의 원격 플러그인이 ~/.knowlens/plugins 외부(예: 개발용 체크아웃)에 있어 업데이트할 수 없습니다",
   "remoteSync.blocked.targetCompatConfig":
     "원격 기기가 ~/.agents 호환 구성을 사용합니다. 푸시하면 해당 구성이 비활성화됩니다",
   "remoteSync.blocked.sourceRemoved": "원본이 제거되어 동기화할 수 없습니다",

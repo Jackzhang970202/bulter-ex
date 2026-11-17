@@ -1,42 +1,42 @@
 import {
-  collectVisibleZCodeBackgroundTaskControlItems,
-  getZCodeBackgroundTaskControlItemElapsedMs,
-  isActiveZCodeBackgroundTaskControlItem,
-  parseZCodeBackgroundTaskControlItems,
-  type ZCodeBackgroundTaskControlItem,
-  type ZCodeBackgroundTaskControlStatus,
+  collectVisibleKnowLensBackgroundTaskControlItems,
+  getKnowLensBackgroundTaskControlItemElapsedMs,
+  isActiveKnowLensBackgroundTaskControlItem,
+  parseKnowLensBackgroundTaskControlItems,
+  type KnowLensBackgroundTaskControlItem,
+  type KnowLensBackgroundTaskControlStatus,
 } from "./background-task-controls.js";
 
-export type ZCodeBackgroundBashJobStatus = ZCodeBackgroundTaskControlStatus;
-export type ZCodeBackgroundBashJob = ZCodeBackgroundTaskControlItem & {
+export type KnowLensBackgroundBashJobStatus = KnowLensBackgroundTaskControlStatus;
+export type KnowLensBackgroundBashJob = KnowLensBackgroundTaskControlItem & {
   taskKind: "bash";
 };
 
-export function parseZCodeBackgroundBashJobs(value: unknown): ZCodeBackgroundBashJob[] {
-  return parseZCodeBackgroundTaskControlItems(value).filter(isBackgroundBashJob);
+export function parseKnowLensBackgroundBashJobs(value: unknown): KnowLensBackgroundBashJob[] {
+  return parseKnowLensBackgroundTaskControlItems(value).filter(isBackgroundBashJob);
 }
 
-export function isActiveZCodeBackgroundBashJob(job: ZCodeBackgroundBashJob): boolean {
-  return isActiveZCodeBackgroundTaskControlItem(job);
+export function isActiveKnowLensBackgroundBashJob(job: KnowLensBackgroundBashJob): boolean {
+  return isActiveKnowLensBackgroundTaskControlItem(job);
 }
 
-export function getZCodeBackgroundBashJobElapsedMs(
-  job: ZCodeBackgroundBashJob,
+export function getKnowLensBackgroundBashJobElapsedMs(
+  job: KnowLensBackgroundBashJob,
   now = Date.now(),
 ): number {
-  return getZCodeBackgroundTaskControlItemElapsedMs(job, now);
+  return getKnowLensBackgroundTaskControlItemElapsedMs(job, now);
 }
 
-export function collectVisibleZCodeBackgroundBashJobs(
-  jobs: readonly ZCodeBackgroundBashJob[],
+export function collectVisibleKnowLensBackgroundBashJobs(
+  jobs: readonly KnowLensBackgroundBashJob[],
   now = Date.now(),
   thresholdMs = 30_000,
-): Array<ZCodeBackgroundBashJob & { elapsedMs: number }> {
-  return collectVisibleZCodeBackgroundTaskControlItems(jobs, now, thresholdMs) as Array<
-    ZCodeBackgroundBashJob & { elapsedMs: number }
+): Array<KnowLensBackgroundBashJob & { elapsedMs: number }> {
+  return collectVisibleKnowLensBackgroundTaskControlItems(jobs, now, thresholdMs) as Array<
+    KnowLensBackgroundBashJob & { elapsedMs: number }
   >;
 }
 
-function isBackgroundBashJob(job: ZCodeBackgroundTaskControlItem): job is ZCodeBackgroundBashJob {
+function isBackgroundBashJob(job: KnowLensBackgroundTaskControlItem): job is KnowLensBackgroundBashJob {
   return job.taskKind === "bash";
 }

@@ -43,7 +43,7 @@ function expectStatus(result, status, label) {
 function verifyBashEmbeddedSearch(plan) {
   const buildResult = execute(
     "pnpm",
-    ["--dir", repoRoot, "--filter", "@zcode/bootstrap^...", "--if-present", "build"],
+    ["--dir", repoRoot, "--filter", "@knowlens/bootstrap^...", "--if-present", "build"],
     { cwd: repoRoot, env: process.env },
   );
   expectStatus(buildResult, 0, "Bash embedded search dependency build");
@@ -52,7 +52,7 @@ function verifyBashEmbeddedSearch(plan) {
     "pnpm",
     [
       "--dir",
-      join(repoRoot, "apps/zcode-cli"),
+      join(repoRoot, "apps/knowlens-cli"),
       "exec",
       "vitest",
       "run",
@@ -64,10 +64,10 @@ function verifyBashEmbeddedSearch(plan) {
       cwd: repoRoot,
       env: {
         ...process.env,
-        ...(plan.bfsPath ? { ZCODE_BFS_BINARY: plan.bfsPath } : {}),
-        ZCODE_REQUIRE_NATIVE_SEARCH_E2E: "1",
-        ZCODE_RG_BINARY: plan.rgPath,
-        ZCODE_UGREP_BINARY: plan.ugrepPath,
+        ...(plan.bfsPath ? { KNOWLENS_BFS_BINARY: plan.bfsPath } : {}),
+        KNOWLENS_REQUIRE_NATIVE_SEARCH_E2E: "1",
+        KNOWLENS_RG_BINARY: plan.rgPath,
+        KNOWLENS_UGREP_BINARY: plan.ugrepPath,
       },
     },
   );
@@ -80,11 +80,11 @@ function verifyBashEmbeddedSearch(plan) {
 }
 
 async function resolveNativeSearchPlan(outputDir) {
-  const targetPlatform = process.env.ZCODE_TARGET_OS?.trim() || process.platform;
-  const targetArch = process.env.ZCODE_TARGET_ARCH?.trim() || process.arch;
-  const bfsPath = process.env.ZCODE_BFS_BINARY?.trim();
-  const rgPath = process.env.ZCODE_RG_BINARY?.trim();
-  const ugrepPath = process.env.ZCODE_UGREP_BINARY?.trim();
+  const targetPlatform = process.env.KNOWLENS_TARGET_OS?.trim() || process.platform;
+  const targetArch = process.env.KNOWLENS_TARGET_ARCH?.trim() || process.arch;
+  const bfsPath = process.env.KNOWLENS_BFS_BINARY?.trim();
+  const rgPath = process.env.KNOWLENS_RG_BINARY?.trim();
+  const ugrepPath = process.env.KNOWLENS_UGREP_BINARY?.trim();
   const normalizedPlatform = normalizeNativeSearchPlatform(targetPlatform);
   const requiresBfs = normalizedPlatform !== "win32";
   if (!requiresBfs) {
@@ -101,8 +101,8 @@ async function resolveNativeSearchPlan(outputDir) {
       Boolean(bfsPath || rgPath || ugrepPath),
       false,
       requiresBfs
-        ? "ZCODE_BFS_BINARY, ZCODE_RG_BINARY, and ZCODE_UGREP_BINARY must be provided together"
-        : "ZCODE_RG_BINARY and ZCODE_UGREP_BINARY must be provided together",
+        ? "KNOWLENS_BFS_BINARY, KNOWLENS_RG_BINARY, and KNOWLENS_UGREP_BINARY must be provided together"
+        : "KNOWLENS_RG_BINARY and KNOWLENS_UGREP_BINARY must be provided together",
     );
     buildNativeSearchTools({
       platform: targetPlatform,
@@ -146,7 +146,7 @@ async function main() {
     process.platform === "darwin" || process.platform === "linux" || process.platform === "win32",
     "this E2E must run on macOS, Linux, or Windows",
   );
-  const e2eRoot = mkdtempSync(join(tmpdir(), "zcode-native-search-e2e-"));
+  const e2eRoot = mkdtempSync(join(tmpdir(), "knowlens-native-search-e2e-"));
 
   try {
     const plan = await resolveNativeSearchPlan(join(e2eRoot, "runtime-tools"));

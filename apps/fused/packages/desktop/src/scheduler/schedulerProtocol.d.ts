@@ -1,4 +1,4 @@
-import type { ModelSelection } from "@zcode/shared";
+import type { ModelSelection } from "@knowlens/shared";
 /** scheduler → main */
 export type SchedulerToMainMessage =
   | {

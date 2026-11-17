@@ -1,15 +1,15 @@
-import type { ZCodeInteractionRequestOrigin } from "@zcode/shared";
+import type { KnowLensInteractionRequestOrigin } from "@knowlens/shared";
 import { cn } from "@/components/lib/utils.js";
-import { useZCodeIntl } from "@/i18n/IntlProvider.js";
+import { useKnowLensIntl } from "@/i18n/IntlProvider.js";
 
 export function InteractionRequestOriginBadge({
   className,
   origin,
 }: {
   className?: string;
-  origin?: ZCodeInteractionRequestOrigin;
+  origin?: KnowLensInteractionRequestOrigin;
 }) {
-  const { intl } = useZCodeIntl();
+  const { intl } = useKnowLensIntl();
   if (origin?.kind !== "subagent") {
     return null;
   }

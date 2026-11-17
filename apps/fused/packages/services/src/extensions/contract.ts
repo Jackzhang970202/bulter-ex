@@ -1,5 +1,5 @@
-import type { Event } from "@zcode/rpc";
-import { ServiceChannels } from "@zcode/shared";
+import type { Event } from "@knowlens/rpc";
+import { ServiceChannels } from "@knowlens/shared";
 import type {
   ContributionMessage,
   ExecuteCommandInput,
@@ -12,7 +12,7 @@ import type {
   MentionItemsResult,
   ProvideMentionItemsInput,
   WorkbenchReport,
-} from "@zcode/shared/extension-host";
+} from "@knowlens/shared/extension-host";
 import { createServiceDescriptor } from "#src/descriptors.js";
 
 /**

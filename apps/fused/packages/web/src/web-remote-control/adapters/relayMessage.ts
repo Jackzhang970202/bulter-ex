@@ -1,12 +1,12 @@
 import {
   WEB_REMOTE_CONTROL_RPC_TRANSPORT_LIMITS,
   type WebRemoteControlFailure,
-} from "@zcode/shared";
+} from "@knowlens/shared";
 import {
   parseWebRemoteControlRelayV2IncomingMessage,
   type WebRemoteControlRelayV2IncomingMessage,
   type WebRemoteControlRelayV2OutgoingMessage,
-} from "@zcode/shared/web-remote-relay";
+} from "@knowlens/shared/web-remote-relay";
 
 export async function readWebSocketData(data: unknown): Promise<string | null> {
   if (typeof data === "string") {
@@ -72,7 +72,7 @@ export function safePayloadMetadata(payload: unknown): Record<string, string | u
   }
   const record = payload as Record<string, unknown>;
   return {
-    zcode_type: typeof record.zcode_type === "string" ? record.zcode_type : undefined,
+    knowlens_type: typeof record.knowlens_type === "string" ? record.knowlens_type : undefined,
     requestId: typeof record.requestId === "string" ? record.requestId : undefined,
     bridgeSessionId:
       typeof record.bridgeSessionId === "string" ? record.bridgeSessionId : undefined,
@@ -81,7 +81,7 @@ export function safePayloadMetadata(payload: unknown): Record<string, string | u
 
 export function isRawTransportCandidate(payload: unknown): boolean {
   if (!payload || typeof payload !== "object" || Array.isArray(payload)) return false;
-  const type = (payload as { zcode_type?: unknown }).zcode_type;
+  const type = (payload as { knowlens_type?: unknown }).knowlens_type;
   return type === "rpc-frame" || type === "rpc-frame-ack";
 }
 

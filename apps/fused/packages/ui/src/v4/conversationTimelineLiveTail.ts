@@ -1,5 +1,5 @@
-import type { BotTopicPreparation } from "@zcode/shared";
-import type { ConversationRow } from "@zcode/shared/zcode-protocol-v4";
+import type { BotTopicPreparation } from "@knowlens/shared";
+import type { ConversationRow } from "@knowlens/shared/knowlens-protocol-v4";
 import {
   sameItems,
   type ConversationTurnRenderUnit,

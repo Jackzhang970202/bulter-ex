@@ -1,6 +1,6 @@
-import { BufferReader, BufferWriter, deserialize, serialize, VSBuffer } from "@zcode/rpc";
-import { ISourceServerManagementService } from "@zcode/services";
-import type { RemoteTarget } from "@zcode/shared";
+import { BufferReader, BufferWriter, deserialize, serialize, VSBuffer } from "@knowlens/rpc";
+import { ISourceServerManagementService } from "@knowlens/services";
+import type { RemoteTarget } from "@knowlens/shared";
 
 const OPERATION_LOGS_REQUEST = -8311;
 
@@ -56,9 +56,9 @@ export async function connectDuringNextSourceUpdate(input: {
         probe.updatingSeen = true;
         const bridge = (
           window as unknown as {
-            zcode: { connectRemote(target: unknown, requestId: string): Promise<unknown> };
+            knowlens: { connectRemote(target: unknown, requestId: string): Promise<unknown> };
           }
-        ).zcode;
+        ).knowlens;
         void bridge.connectRemote(target, `e2e-update-inflight-${Date.now()}`).then(
           (result) => {
             probe.connectResult = result;

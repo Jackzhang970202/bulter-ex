@@ -1,5 +1,5 @@
 import { readFile } from "node:fs/promises";
-import type { DeviceSyncResult, DeviceSyncState } from "@zcode/shared";
+import type { DeviceSyncResult, DeviceSyncState } from "@knowlens/shared";
 import { updateJsonObjectFile } from "#src/fs/atomicFileUtils.js";
 import type { IDeviceSyncStateService } from "./contract.js";
 

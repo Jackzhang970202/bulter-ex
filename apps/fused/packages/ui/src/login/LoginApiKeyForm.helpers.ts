@@ -3,9 +3,9 @@ import {
   type AppSettings,
   type Locale,
   type ProviderFamilyDomain,
-} from "@zcode/shared";
-import type { ModelSelectionView } from "@zcode/services";
-import { encodeCustomModelValue } from "@/lib/zcodeCustomModelValue.js";
+} from "@knowlens/shared";
+import type { ModelSelectionView } from "@knowlens/services";
+import { encodeCustomModelValue } from "@/lib/knowlensCustomModelValue.js";
 
 export type ApiKeyProviderChoice = "zai" | "bigmodel";
 

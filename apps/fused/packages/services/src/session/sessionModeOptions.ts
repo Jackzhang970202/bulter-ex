@@ -1,6 +1,6 @@
-import type { ZCodeConfigOption, ZCodeProvider, ZCodeTaskMode } from "@zcode/shared";
+import type { KnowLensConfigOption, KnowLensProvider, KnowLensTaskMode } from "@knowlens/shared";
 
-const CANONICAL_SESSION_MODES = new Set<ZCodeTaskMode>([
+const CANONICAL_SESSION_MODES = new Set<KnowLensTaskMode>([
   "default",
   "yolo",
   "guarded",
@@ -23,21 +23,21 @@ function readTrimmedString(value: unknown): string | undefined {
   return normalized.length > 0 ? normalized : undefined;
 }
 
-function getModeConfigOption(options: readonly ZCodeConfigOption[]): ZCodeConfigOption | undefined {
+function getModeConfigOption(options: readonly KnowLensConfigOption[]): KnowLensConfigOption | undefined {
   return options.find((option) => option.category === "mode" && option.type === "select");
 }
 
 function normalizePersistedSessionMode(
   modeId: string | null | undefined,
-  _provider?: ZCodeProvider,
-): ZCodeTaskMode | undefined {
+  _provider?: KnowLensProvider,
+): KnowLensTaskMode | undefined {
   const trimmedModeId = readTrimmedString(modeId);
   if (!trimmedModeId) {
     return undefined;
   }
 
-  if (CANONICAL_SESSION_MODES.has(trimmedModeId as ZCodeTaskMode)) {
-    return trimmedModeId as ZCodeTaskMode;
+  if (CANONICAL_SESSION_MODES.has(trimmedModeId as KnowLensTaskMode)) {
+    return trimmedModeId as KnowLensTaskMode;
   }
 
   switch (trimmedModeId) {
@@ -69,9 +69,9 @@ function normalizePersistedSessionMode(
 }
 
 export function resolveProviderModeIdFromConfigOptions(params: {
-  configOptions: readonly ZCodeConfigOption[];
+  configOptions: readonly KnowLensConfigOption[];
   modeId: string | null | undefined;
-  provider?: ZCodeProvider;
+  provider?: KnowLensProvider;
 }): string | undefined {
   const requestedMode = readTrimmedString(params.modeId);
   if (!requestedMode) {

@@ -1,13 +1,13 @@
 import { z } from "zod";
-import { modelSelectionSchema } from "@zcode/shared/model-selection";
-import { completeModelConfigDataSchema, modelConfigDataSchema } from "@zcode/shared/model-config";
+import { modelSelectionSchema } from "@knowlens/shared/model-selection";
+import { completeModelConfigDataSchema, modelConfigDataSchema } from "@knowlens/shared/model-config";
 import {
   parsePersonalModelConfigRules,
   parsePersonalProviderConfigMap,
   extractManualModelConfig,
   manualModelConfigSchema,
   type ProviderConfigLayerUpdate,
-} from "@zcode/provider";
+} from "@knowlens/provider";
 
 const CURRENT_SCHEMA_VERSION = 1 as const;
 

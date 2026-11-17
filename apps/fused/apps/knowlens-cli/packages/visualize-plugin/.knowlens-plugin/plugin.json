@@ -1,0 +1,10 @@
+{
+  "name": "visualize",
+  "version": "0.1.2",
+  "description": "Create interactive explanations, charts and design previews in KnowLens conversations.",
+  "author": {
+    "name": "KnowLens"
+  },
+  "license": "Apache-2.0",
+  "skills": "skills"
+}

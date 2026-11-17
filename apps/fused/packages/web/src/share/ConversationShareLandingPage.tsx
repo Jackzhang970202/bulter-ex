@@ -9,13 +9,13 @@ import {
   type MouseEvent,
 } from "react";
 import { ArrowUpRightIcon, MoonIcon, SunIcon } from "lucide-react";
-import type { ConversationSharePreview } from "@zcode/shared";
-import { ConversationShareReadonlyTimeline } from "@zcode/ui/conversation-share-readonly";
+import type { ConversationSharePreview } from "@knowlens/shared";
+import { ConversationShareReadonlyTimeline } from "@knowlens/ui/conversation-share-readonly";
 import {
   WebRegionalLoginActions,
   type WebRegionalLoginActionsProps,
 } from "#src/auth/WebRegionalLoginActions.js";
-import { applyTheme, resolveTheme, type Theme } from "@zcode/ui/useTheme";
+import { applyTheme, resolveTheme, type Theme } from "@knowlens/ui/useTheme";
 import "./conversationShareLandingPage.css";
 import {
   buildShareImportDeepLink,
@@ -99,7 +99,7 @@ interface Copy {
 }
 
 // 站点首页本身就是下载入口，没有 /download 这个 path（单独的下载链接会 404）。
-const ZCODE_DOWNLOAD_URL = "https://zcode.z.ai";
+const KNOWLENS_DOWNLOAD_URL = "https://knowlens.local";
 
 const COPY: Record<ConversationShareLandingLocale, Copy> = {
   "zh-CN": {
@@ -603,7 +603,7 @@ export function ConversationShareLandingPage({
               >
                 {copy.retryOpen}
               </a>
-              <a className="text-brand underline underline-offset-2" href={ZCODE_DOWNLOAD_URL}>
+              <a className="text-brand underline underline-offset-2" href={KNOWLENS_DOWNLOAD_URL}>
                 {copy.downloadKnowLens}
               </a>
             </div>
@@ -754,7 +754,7 @@ export function ConversationShareLandingStatus({
             {isNotFound ? (
               <a
                 className="rounded-md bg-primary px-4 py-2 text-ui-base text-primary-foreground"
-                href={ZCODE_DOWNLOAD_URL}
+                href={KNOWLENS_DOWNLOAD_URL}
               >
                 {copy.backToHome}
               </a>
@@ -790,7 +790,7 @@ export function ConversationShareLandingLoader({
   const [state, setState] = useState<ConversationShareLandingState>({ kind: "loading" });
   const [activeTheme, setActiveTheme] = useState<Theme>(theme ?? "zai-light");
   const handleThemeChange = useCallback((nextTheme: Theme) => {
-    localStorage.setItem("zcode-theme", nextTheme);
+    localStorage.setItem("knowlens-theme", nextTheme);
     setActiveTheme(nextTheme);
     applyTheme(nextTheme);
   }, []);

@@ -8,7 +8,14 @@ Usage:
 Scope: apps/fused only. License/notice files and third-party material are
 intentionally excluded: Apache-2.0 requires keeping copyright attribution.
 
-After --apply you must run inside apps/fused:
+The rename is mechanical and consistent:
+  @zcode/  -> @knowlens/
+  ZCODE_   -> KNOWLENS_
+  ZCode    -> KnowLens
+  zcode    -> knowlens
+including file and directory names.
+
+After --apply run inside apps/fused:
     pnpm install
     pnpm typecheck
     pnpm bundle:desktop -- --os win --arch x64
@@ -17,7 +24,6 @@ from __future__ import annotations
 
 import argparse
 import os
-import re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -43,21 +49,10 @@ SKIP_FILES = {
     "package-lock.json",
 }
 TEXT_EXT = {
-    ".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs", ".json", ".md", ".css",
-    ".html", ".yaml", ".yml", ".sh", ".ps1", ".nsh", ".toml", ".mmd", ".txt",
-    ".sql", ".astro",
+    ".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs", ".mts", ".cts",
+    ".json", ".md", ".css", ".html", ".yaml", ".yml", ".sh", ".ps1",
+    ".nsh", ".toml", ".mmd", ".txt", ".sql", ".astro", ".patch",
 }
-
-# Longest first so overlapping names are handled deterministically.
-DIR_RENAMES = [
-    ("apps/fused/apps/zcode-cli", "apps/fused/apps/agent"),
-    ("apps/fused/packages/zcode-cua", "apps/fused/packages/cua"),
-    ("apps/fused/packages/zcode-server-cli", "apps/fused/packages/server-cli"),
-    ("apps/fused/packages/services/src/zcode-agent", "apps/fused/packages/services/src/agent-bridge"),
-    ("apps/fused/packages/services/src/zcode-session", "apps/fused/packages/services/src/session-bridge"),
-    ("apps/fused/packages/shared/src/zcode-protocol-v4", "apps/fused/packages/shared/src/protocol-v4"),
-    ("apps/fused/packages/shared/src/zcode-protocol", "apps/fused/packages/shared/src/protocol"),
-]
 
 URL_REPLACEMENTS = [
     ("https://zcode.z.ai", "https://knowlens.local"),
@@ -73,11 +68,19 @@ CONTENT_REPLACEMENTS = [
 ]
 
 
+def is_skipped(path: Path) -> bool:
+    try:
+        parts = path.relative_to(FUSED).parts
+    except ValueError:
+        return True
+    return any(part in SKIP_DIRS for part in parts)
+
+
 def iter_text_files(base: Path):
     for dirpath, dirnames, filenames in os.walk(base):
         dirnames[:] = [d for d in dirnames if d not in SKIP_DIRS]
         current = Path(dirpath)
-        if any(part in SKIP_DIRS for part in current.relative_to(base).parts):
+        if is_skipped(current):
             continue
         for name in filenames:
             path = current / name
@@ -96,6 +99,33 @@ def transform(text: str) -> str:
     for old, new in CONTENT_REPLACEMENTS:
         text = text.replace(old, new)
     return text
+
+
+def rename_paths() -> int:
+    """Rename files and directories containing zcode, deepest first."""
+    candidates: list[Path] = []
+    for dirpath, dirnames, filenames in os.walk(FUSED, topdown=False):
+        current = Path(dirpath)
+        if is_skipped(current):
+            continue
+        for name in filenames:
+            if "zcode" in name.lower() and name not in SKIP_FILES:
+                candidates.append(current / name)
+        for name in dirnames:
+            if "zcode" in name.lower() and name not in SKIP_DIRS:
+                candidates.append(current / name)
+
+    count = 0
+    for path in candidates:
+        lower = path.name.lower()
+        new_name = lower.replace("zcode", "knowlens")
+        target = path.with_name(new_name)
+        if target == path or target.exists():
+            continue
+        count += 1
+        target.parent.mkdir(parents=True, exist_ok=True)
+        path.rename(target)
+    return count
 
 
 def main() -> int:
@@ -118,21 +148,9 @@ def main() -> int:
         if args.apply:
             path.write_text(updated, encoding="utf-8")
 
-    renamed = 0
-    for old_rel, new_rel in DIR_RENAMES:
-        old = ROOT / old_rel
-        new = ROOT / new_rel
-        if not old.exists():
-            continue
-        renamed += 1
-        if args.apply:
-            new.parent.mkdir(parents=True, exist_ok=True)
-            if new.exists():
-                raise SystemExit(f"target already exists: {new}")
-            old.rename(new)
-
+    renamed = rename_paths() if args.apply else 0
     mode = "APPLIED" if args.apply else "DRY-RUN"
-    print(f"[{mode}] scanned={total} content_changed={changed} dirs_renamed={renamed}")
+    print(f"[{mode}] scanned={total} content_changed={changed} paths_renamed={renamed}")
     if not args.apply:
         print("run with --apply, then pnpm install + typecheck + bundle")
     return 0

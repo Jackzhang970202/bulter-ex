@@ -1,5 +1,5 @@
-import type { BrowserCommand, BrowserCommandResult } from "@zcode/shared";
-import { browserSnapshotSchema } from "@zcode/shared";
+import type { BrowserCommand, BrowserCommandResult } from "@knowlens/shared";
+import { browserSnapshotSchema } from "@knowlens/shared";
 import { EVALUATE_SCRIPT, SNAPSHOT_SCRIPT, VIEWPORT_SCRIPT } from "./browserCommandScripts.js";
 import {
   DEFAULT_NAVIGATE_SETTLE_MS,

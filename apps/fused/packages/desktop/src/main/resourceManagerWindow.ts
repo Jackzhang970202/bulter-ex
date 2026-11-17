@@ -3,17 +3,17 @@ import type { UtilityProcess as ElectronUtilityProcess } from "electron";
 import os from "node:os";
 import { join } from "node:path";
 import {
-  formatZCodeAgentProcessName,
-  formatZCodeGpuProcessName,
-  formatZCodeHostProcessName,
-  formatZCodeMainProcessName,
-  formatZCodeRendererProcessName,
-  formatZCodeUtilityProcessName,
+  formatKnowLensAgentProcessName,
+  formatKnowLensGpuProcessName,
+  formatKnowLensHostProcessName,
+  formatKnowLensMainProcessName,
+  formatKnowLensRendererProcessName,
+  formatKnowLensUtilityProcessName,
   type HostResourceUsageProcess,
   type ResourceUsageProcess,
   type ResourceUsageSnapshot,
-  type ZCodeProvider,
-} from "@zcode/shared";
+  type KnowLensProvider,
+} from "@knowlens/shared";
 import { logger } from "./logger.js";
 import { configureNetworkCaptureHost, observeNetworkWindow } from "./resourceManagerNetwork.js";
 import { normalizeElectronCpuToMachinePercent } from "./electronCpuNormalization.js";
@@ -113,7 +113,7 @@ const hostProcesses = new Map<string, ElectronUtilityProcess>();
 
 interface RegisteredAgentProcess {
   pid: number;
-  provider: ZCodeProvider;
+  provider: KnowLensProvider;
   workspacePath: string;
   command: string;
   args: string[];
@@ -345,7 +345,7 @@ function collectElectronProcesses(): ResourceUsageProcess[] {
   push(
     baseProcess(
       process.pid,
-      formatZCodeMainProcessName(),
+      formatKnowLensMainProcessName(),
       "main",
       mainMetrics.cpuPercent,
       mainMetrics.memoryBytes,
@@ -355,7 +355,7 @@ function collectElectronProcesses(): ResourceUsageProcess[] {
   for (const m of metrics) {
     if (m.type === "GPU") {
       const { cpuPercent, memoryBytes } = metricsOf(m.pid);
-      push(baseProcess(m.pid, formatZCodeGpuProcessName(), "gpu", cpuPercent, memoryBytes));
+      push(baseProcess(m.pid, formatKnowLensGpuProcessName(), "gpu", cpuPercent, memoryBytes));
     }
   }
 
@@ -368,7 +368,7 @@ function collectElectronProcesses(): ResourceUsageProcess[] {
     push(
       baseProcess(
         rendererPid,
-        formatZCodeRendererProcessName(win.getTitle() || `Window ${win.id}`),
+        formatKnowLensRendererProcessName(win.getTitle() || `Window ${win.id}`),
         "renderer",
         cpuPercent,
         memoryBytes,
@@ -405,7 +405,7 @@ function collectElectronProcesses(): ResourceUsageProcess[] {
     if (child.pid == null) continue;
     const { cpuPercent, memoryBytes } = metricsOf(child.pid);
     push(
-      baseProcess(child.pid, formatZCodeHostProcessName(label), "host", cpuPercent, memoryBytes),
+      baseProcess(child.pid, formatKnowLensHostProcessName(label), "host", cpuPercent, memoryBytes),
     );
   }
 
@@ -416,8 +416,8 @@ function collectElectronProcesses(): ResourceUsageProcess[] {
       baseProcess(
         m.pid,
         m.type === "Utility"
-          ? formatZCodeUtilityProcessName(m.name || String(m.pid))
-          : formatZCodeUtilityProcessName(m.type, "process"),
+          ? formatKnowLensUtilityProcessName(m.name || String(m.pid))
+          : formatKnowLensUtilityProcessName(m.type, "process"),
         "utility",
         cpuPercent,
         memoryBytes,
@@ -447,7 +447,7 @@ function collectUnsampledAgentProcesses(sampledPids: Set<number>): ResourceUsage
       if (sampledPids.has(agent.pid)) continue;
       rows.push({
         pid: agent.pid,
-        name: formatZCodeAgentProcessName(agent.provider, agent.workspacePath),
+        name: formatKnowLensAgentProcessName(agent.provider, agent.workspacePath),
         category: "base",
         groupKey: "cli",
         groupLabel: "cli",

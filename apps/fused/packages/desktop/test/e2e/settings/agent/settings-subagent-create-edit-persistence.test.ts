@@ -1,6 +1,6 @@
 import { access, readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
-import { decodeCustomModelValue, encodeCustomModelValue } from "@zcode/shared";
+import { decodeCustomModelValue, encodeCustomModelValue } from "@knowlens/shared";
 import {
   TID_CHAT_MODEL_SELECT_GROUP,
   TID_CHAT_MODEL_SELECT_ITEM,
@@ -15,7 +15,7 @@ import {
   TID_SUBAGENT_ROW,
   TID_TASK_SETTINGS_BUTTON,
   testId,
-} from "@zcode/shared/test-ids";
+} from "@knowlens/shared/test-ids";
 import {
   DEFAULT_WORKSPACE,
   clearAppData,
@@ -84,8 +84,8 @@ const USER_REMOVED_MODEL = {
 };
 const USER_AGENT_ROOT = join(resolveE2EStorageRoot(), "agents");
 const PLUGIN_JUDGE_AGENT_NAME = "documents:visual-judge";
-const PLUGIN_JUDGE_AGENT_ID = "plugin:documents@zcode-plugins-official:visual-judge";
-const WORKSPACE_AGENT_ROOT = join(DEFAULT_WORKSPACE, ".zcode", "agents");
+const PLUGIN_JUDGE_AGENT_ID = "plugin:documents@knowlens-plugins-official:visual-judge";
+const WORKSPACE_AGENT_ROOT = join(DEFAULT_WORKSPACE, ".knowlens", "agents");
 const SUBAGENT_FORM_SELECTOR = `form:has(input[type="text"]):has(${sel(
   TID_CHAT_MODEL_SELECT_TRIGGER,
 )})`;
@@ -158,7 +158,7 @@ describe("Settings subagent 创建/编辑文件持久化 E2E", () => {
       "cli",
       "plugins",
       "cache",
-      "zcode-plugins-official",
+      "knowlens-plugins-official",
       "documents",
     );
     const artifacts = await Promise.all(

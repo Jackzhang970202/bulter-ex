@@ -17,13 +17,13 @@
       (() => {
         // Bugfix: Web 远控跨 workspace 跳转时，JS bundle 还没执行前就会先渲染启动壳。
         // 这里提前按本地主题偏好决定首屏底色，避免 dark 用户在这一帧看到白底闪烁。
-        const STORAGE_KEY = "zcode-theme";
+        const STORAGE_KEY = "knowlens-theme";
         const DEFAULT_THEME = "zai-dark";
         const BROWSER_THEME_COLORS = {
           dark: "#161616",
           light: "#f8f8f8",
         };
-        const BOOTSTRAP_SNAPSHOT_KEY = "zcode:web-remote-control:bootstrap-shell";
+        const BOOTSTRAP_SNAPSHOT_KEY = "knowlens:web-remote-control:bootstrap-shell";
 
         const normalizeResolvedTheme = (theme) => {
           if (theme === "dark") return "dark";
@@ -34,7 +34,7 @@
         };
 
         const syncBrowserThemeSurface = (theme) => {
-          document.documentElement.setAttribute("data-zcode-browser-theme-surface", theme);
+          document.documentElement.setAttribute("data-knowlens-browser-theme-surface", theme);
           document.documentElement.style.colorScheme = theme;
           document
             .querySelector('meta[name="theme-color"]')
@@ -53,7 +53,7 @@
                 const normalizedTheme = snapshot.theme === "dark" ? "dark" : "light";
                 bootstrapTheme = normalizedTheme;
                 document.documentElement.style.setProperty(
-                  "--zcode-bootstrap-bg",
+                  "--knowlens-bootstrap-bg",
                   typeof snapshot.background === "string"
                     ? snapshot.background
                     : normalizedTheme === "dark"
@@ -61,7 +61,7 @@
                       : "#f8fafc",
                 );
                 document.documentElement.style.setProperty(
-                  "--zcode-bootstrap-fg",
+                  "--knowlens-bootstrap-fg",
                   typeof snapshot.foreground === "string"
                     ? snapshot.foreground
                     : normalizedTheme === "dark"
@@ -70,13 +70,13 @@
                 );
                 if (typeof snapshot.border === "string") {
                   document.documentElement.style.setProperty(
-                    "--zcode-bootstrap-border",
+                    "--knowlens-bootstrap-border",
                     snapshot.border,
                   );
                 }
                 if (typeof snapshot.card === "string") {
                   document.documentElement.style.setProperty(
-                    "--zcode-bootstrap-card",
+                    "--knowlens-bootstrap-card",
                     snapshot.card,
                   );
                 }
@@ -95,13 +95,13 @@
               : normalizeResolvedTheme(saved);
           const fallbackTheme = resolved === "dark" ? "dark" : "light";
           const finalTheme = bootstrapTheme ?? fallbackTheme;
-          document.documentElement.setAttribute("data-zcode-bootstrap-theme", finalTheme);
+          document.documentElement.setAttribute("data-knowlens-bootstrap-theme", finalTheme);
           syncBrowserThemeSurface(finalTheme);
           if (finalTheme === "dark") {
             document.documentElement.classList.add("dark");
           }
         } catch {
-          document.documentElement.setAttribute("data-zcode-bootstrap-theme", "dark");
+          document.documentElement.setAttribute("data-knowlens-bootstrap-theme", "dark");
           syncBrowserThemeSurface("dark");
           document.documentElement.classList.add("dark");
         }
@@ -117,8 +117,8 @@
       }
 
       body {
-        background: var(--zcode-bootstrap-bg, var(--color-background, #0f172a));
-        color: var(--zcode-bootstrap-fg, var(--color-foreground, #e2e8f0));
+        background: var(--knowlens-bootstrap-bg, var(--color-background, #0f172a));
+        color: var(--knowlens-bootstrap-fg, var(--color-foreground, #e2e8f0));
         font-family:
           Inter,
           -apple-system,
@@ -127,42 +127,42 @@
           sans-serif;
       }
 
-      html[data-zcode-bootstrap-theme="light"] body {
-        background: var(--zcode-bootstrap-bg, var(--color-background, #f8fafc));
-        color: var(--zcode-bootstrap-fg, var(--color-foreground, #334155));
+      html[data-knowlens-bootstrap-theme="light"] body {
+        background: var(--knowlens-bootstrap-bg, var(--color-background, #f8fafc));
+        color: var(--knowlens-bootstrap-fg, var(--color-foreground, #334155));
       }
 
-      html[data-zcode-browser-theme-surface],
-      html[data-zcode-browser-theme-surface] body,
-      html[data-zcode-browser-theme-surface] #root {
+      html[data-knowlens-browser-theme-surface],
+      html[data-knowlens-browser-theme-surface] body,
+      html[data-knowlens-browser-theme-surface] #root {
         /* 修复原因：共享 UI 样式为 Electron vibrancy 强制透明根背景；浏览器入口必须用语义背景
            覆盖该桌面专属行为，否则浏览器工具栏、overscroll 和页面画布会回退为系统白色。 */
-        background: var(--color-background, var(--zcode-bootstrap-bg, #161616)) !important;
+        background: var(--color-background, var(--knowlens-bootstrap-bg, #161616)) !important;
       }
 
-      html[data-zcode-browser-theme-surface="light"],
-      html[data-zcode-browser-theme-surface="light"] body,
-      html[data-zcode-browser-theme-surface="light"] #root {
-        background: var(--color-background, var(--zcode-bootstrap-bg, #f8f8f8)) !important;
+      html[data-knowlens-browser-theme-surface="light"],
+      html[data-knowlens-browser-theme-surface="light"] body,
+      html[data-knowlens-browser-theme-surface="light"] #root {
+        background: var(--color-background, var(--knowlens-bootstrap-bg, #f8f8f8)) !important;
       }
 
-      .zcode-boot-loading {
+      .knowlens-boot-loading {
         display: flex;
         align-items: center;
         justify-content: center;
         width: 100%;
         height: 100%;
         /* Bugfix: UI 全局样式会把 body/#root 置为透明，预渲染壳必须自己承接主题背景，否则深色主题会露出浏览器白底。 */
-        background: var(--zcode-bootstrap-bg, var(--color-background, #0f172a));
-        color: var(--zcode-bootstrap-fg, var(--color-foreground, #e2e8f0));
+        background: var(--knowlens-bootstrap-bg, var(--color-background, #0f172a));
+        color: var(--knowlens-bootstrap-fg, var(--color-foreground, #e2e8f0));
       }
 
-      html[data-zcode-bootstrap-theme="light"] .zcode-boot-loading {
-        background: var(--zcode-bootstrap-bg, var(--color-background, #f8fafc));
-        color: var(--zcode-bootstrap-fg, var(--color-foreground, #334155));
+      html[data-knowlens-bootstrap-theme="light"] .knowlens-boot-loading {
+        background: var(--knowlens-bootstrap-bg, var(--color-background, #f8fafc));
+        color: var(--knowlens-bootstrap-fg, var(--color-foreground, #334155));
       }
 
-      .zcode-boot-loading__logo-shell {
+      .knowlens-boot-loading__logo-shell {
         position: relative;
         display: flex;
         width: 96px;
@@ -176,7 +176,7 @@
           0 8px 10px -6px rgb(0 0 0 / 0.2);
       }
 
-      .zcode-boot-loading__logo-shell::before {
+      .knowlens-boot-loading__logo-shell::before {
         position: absolute;
         inset: 0;
         pointer-events: none;
@@ -186,7 +186,7 @@
         border-radius: inherit;
       }
 
-      .zcode-boot-loading__logo {
+      .knowlens-boot-loading__logo {
         width: 56px;
         height: auto;
         color: #ffffff;
@@ -197,53 +197,35 @@
     <div id="root">
       <!-- Bugfix: 远程控制跨 workspace 时会整页跳转；在 JS 入口执行前先给出 loading 壳，避免出现白屏空档。 -->
       <div
-        class="zcode-boot-loading"
+        class="knowlens-boot-loading"
         role="status"
         aria-live="polite"
         aria-busy="true"
         aria-label="Loading..."
       >
-        <div class="zcode-boot-loading__logo-shell">
+        <div class="knowlens-boot-loading__logo-shell">
           <svg
             xmlns="http://www.w3.org/2000/svg"
-            width="118px"
-            height="100px"
-            fill="none"
-            viewBox="0 0 256 218"
-            class="zcode-boot-loading__logo"
+            viewBox="0 0 64 64"
+            class="knowlens-boot-loading__logo"
             aria-hidden="true"
           >
-            <path
+            <text
+              x="32"
+              y="48"
+              text-anchor="middle"
+              font-size="52"
+              font-family="Songti SC, STSong, SimSun, Georgia, serif"
               fill="currentColor"
-              d="M134.4 0.130152L116.48 25.6022C113.665 29.5699 109.054 32.0019 104.064 32.0019H6.3999V0C6.3999 0.130149 134.4 0.130152 134.4 0.130152Z"
             >
+              鉴
               <animate
                 attributeName="opacity"
                 dur="1.5s"
                 repeatCount="indefinite"
                 values="1;0.3;1"
               />
-            </path>
-            <path fill="currentColor" d="M256 0.130127L102.401 217.732H0L153.599 0.130127H256Z">
-              <animate
-                attributeName="opacity"
-                begin="0.75s"
-                dur="1.5s"
-                repeatCount="indefinite"
-                values="1;0.3;1"
-              />
-            </path>
-            <path
-              fill="currentColor"
-              d="M121.601 217.732L139.65 192.134C142.465 188.166 147.076 185.734 152.067 185.734H249.604V217.736H121.601V217.732Z"
-            >
-              <animate
-                attributeName="opacity"
-                dur="1.5s"
-                repeatCount="indefinite"
-                values="1;0.3;1"
-              />
-            </path>
+            </text>
           </svg>
         </div>
       </div>

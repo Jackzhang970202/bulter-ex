@@ -1,4 +1,4 @@
-import { ServiceChannels, type CloudContentBundle, type MarketingAsset } from "@zcode/shared";
+import { ServiceChannels, type CloudContentBundle, type MarketingAsset } from "@knowlens/shared";
 import { createServiceDescriptor } from "#src/descriptors.js";
 
 export interface ICloudContentService {

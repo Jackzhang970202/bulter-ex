@@ -1,5 +1,5 @@
-import { BIGMODEL_PROVIDER_ID, ZAI_PROVIDER_ID } from "@zcode/shared";
-import type { OAuthTokenSet, UserInfo } from "@zcode/shared";
+import { BIGMODEL_PROVIDER_ID, ZAI_PROVIDER_ID } from "@knowlens/shared";
+import type { OAuthTokenSet, UserInfo } from "@knowlens/shared";
 import type { WebOAuthProviderId } from "#src/auth/contract.js";
 
 export interface WebZaiOAuthProviderConfig {
@@ -118,8 +118,8 @@ function normalizeTokenResponse(
     throw new Error(payload.msg?.trim() || "OAuth token exchange failed");
   }
 
-  const zcodeJwtToken = payload.data?.token?.trim();
-  if (!zcodeJwtToken) {
+  const knowlensJwtToken = payload.data?.token?.trim();
+  if (!knowlensJwtToken) {
     throw new Error("Token exchange response missing data.token");
   }
 
@@ -154,7 +154,7 @@ function normalizeTokenResponse(
   return {
     tokenSet: {
       accessToken,
-      zcodeJwtToken,
+      knowlensJwtToken,
       ...(expiresAt ? { expiresAt } : {}),
     },
     userInfo,

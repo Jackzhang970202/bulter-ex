@@ -1,1 +1,1 @@
-export { scopeConversationShareServiceForAttachment } from "@zcode/services/node";
+export { scopeConversationShareServiceForAttachment } from "@knowlens/services/node";

@@ -2,8 +2,8 @@ import type {
   CaptureBrowserGuestPageClip,
   CaptureBrowserGuestPageRequest,
   CaptureBrowserGuestPageResult,
-} from "@zcode/shared";
-import { PlatformChannels } from "@zcode/shared";
+} from "@knowlens/shared";
+import { PlatformChannels } from "@knowlens/shared";
 import { ipcMain, webContents } from "electron";
 
 /**

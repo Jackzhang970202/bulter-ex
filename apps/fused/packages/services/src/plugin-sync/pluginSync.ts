@@ -3,8 +3,8 @@ import type {
   PluginSyncMarketplaceMirrorInspection,
   PluginSyncMarketplaceSourceArchiveExportResult,
   PluginSyncMarketplaceSourceImportResult,
-} from "@zcode/shared";
-import { ServiceChannels } from "@zcode/shared";
+} from "@knowlens/shared";
+import { ServiceChannels } from "@knowlens/shared";
 import { createServiceDescriptor } from "../descriptors.js";
 import type { IDataSyncCategoryService } from "../data-sync/contract.js";
 

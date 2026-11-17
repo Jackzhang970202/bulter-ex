@@ -1,4 +1,4 @@
-import type { IProviderSettingsService, ProviderSettingsView } from "@zcode/services";
+import type { IProviderSettingsService, ProviderSettingsView } from "@knowlens/services";
 
 export async function persistPersonalProviderDeletion(params: {
   providerId: string;

@@ -2,11 +2,11 @@ import type {
   OffPeakCodingPlanSupport,
   OffPeakTaskCreateResult,
   OffPeakTakeNumberAvailability,
-  ZCodeOffPeakTask,
-  ZCodeOffPeakTaskCreateParams,
+  KnowLensOffPeakTask,
+  KnowLensOffPeakTaskCreateParams,
   ModelSelection,
-} from "@zcode/shared";
-import { ServiceChannels } from "@zcode/shared";
+} from "@knowlens/shared";
+import { ServiceChannels } from "@knowlens/shared";
 import { createServiceDescriptor } from "../descriptors.js";
 
 // 闲时任务管理服务通道（与 automation 服务面互不复用）。
@@ -27,19 +27,19 @@ export interface IOffPeakTaskService {
   /** 服务端取号额度即时快照；仅控制新建入口，POST /ticket 仍是最终准入权威。 */
   getTakeNumberAvailability(): Promise<OffPeakTakeNumberAvailability>;
   /** 创建即取号（成功才落库）；失败返回稳定分类，不跨 RPC 传 raw error。 */
-  createTask(params: ZCodeOffPeakTaskCreateParams): Promise<OffPeakTaskCreateResult>;
-  cancelTask(offPeakTaskId: string): Promise<ZCodeOffPeakTask | null>;
-  pauseTask(offPeakTaskId: string): Promise<ZCodeOffPeakTask | null>;
-  continueTask(offPeakTaskId: string): Promise<ZCodeOffPeakTask | null>;
+  createTask(params: KnowLensOffPeakTaskCreateParams): Promise<OffPeakTaskCreateResult>;
+  cancelTask(offPeakTaskId: string): Promise<KnowLensOffPeakTask | null>;
+  pauseTask(offPeakTaskId: string): Promise<KnowLensOffPeakTask | null>;
+  continueTask(offPeakTaskId: string): Promise<KnowLensOffPeakTask | null>;
   deleteTask(offPeakTaskId: string): Promise<void>;
   /** 仅隐藏本地 History 行；不删除 task/session/执行字段。 */
-  deleteHistory(offPeakTaskId: string): Promise<ZCodeOffPeakTask | null>;
+  deleteHistory(offPeakTaskId: string): Promise<KnowLensOffPeakTask | null>;
   updateTask(
     offPeakTaskId: string,
     params: OffPeakUpdateTaskParams,
-  ): Promise<ZCodeOffPeakTask | null>;
-  list(): Promise<ZCodeOffPeakTask[]>;
-  get(offPeakTaskId: string): Promise<ZCodeOffPeakTask | null>;
+  ): Promise<KnowLensOffPeakTask | null>;
+  list(): Promise<KnowLensOffPeakTask[]>;
+  get(offPeakTaskId: string): Promise<KnowLensOffPeakTask | null>;
 }
 
 export const IOffPeakTaskService = createServiceDescriptor<IOffPeakTaskService>(

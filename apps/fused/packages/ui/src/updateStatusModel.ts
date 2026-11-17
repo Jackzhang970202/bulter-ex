@@ -2,7 +2,7 @@ import type {
   ElectronReleaseChannel,
   PostUpdateReleaseNotesPayload,
   UpdateStatePayload,
-} from "@zcode/shared";
+} from "@knowlens/shared";
 
 export type UpdateStatusDialogPhase =
   | "before-download"

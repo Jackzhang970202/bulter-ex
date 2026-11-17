@@ -33,7 +33,9 @@ def get_digest_text(space_id):
 
 def build_digest_content(space_id):
     """Render the digest markdown from rules + cognitive profile + library summaries."""
-    space = db.one("SELECT * FROM spaces WHERE id=?", (space_id,))
+    # Workspace/global experience scopes do not have a legacy ``spaces`` row;
+    # fall back to the scope id so digest rendering still works for them.
+    space = db.one("SELECT * FROM spaces WHERE id=?", (space_id,)) or {"name": space_id}
     ver = ((db.one("SELECT MAX(ver) AS v FROM digests WHERE space_id=?",
                    (space_id,)) or {"v": 0})["v"] or 0) + 1
     rules = db.q("SELECT * FROM rules WHERE space_id=? AND status='active' "

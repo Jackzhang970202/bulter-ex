@@ -1,5 +1,5 @@
-import { isAuxiliarySessionKind } from "@zcode/shared";
-import { resolveWorkspaceKey } from "@zcode/shared";
+import { isAuxiliarySessionKind } from "@knowlens/shared";
+import { resolveWorkspaceKey } from "@knowlens/shared";
 import type { SubagentIndexRepair } from "#src/task-facts/contract.js";
 
 const IDENTITY_QUERY_BATCH_SIZE = 64;

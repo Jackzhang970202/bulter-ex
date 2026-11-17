@@ -5,13 +5,13 @@ import {
   type ExtensionAuditEntry,
   type ExtensionErrorCode,
   type ExtensionGrant,
-} from "@zcode/shared/extension-host";
+} from "@knowlens/shared/extension-host";
 import {
   SessionControlError,
   type AppSessionControl,
   type AppTrustedContext,
   type SessionControlErrorCode,
-} from "@zcode/session-control/contracts";
+} from "@knowlens/session-control/contracts";
 import type {
   AppControlClientBinding,
   AppControlServiceHandle,

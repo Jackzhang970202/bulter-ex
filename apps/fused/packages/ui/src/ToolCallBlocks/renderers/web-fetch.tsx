@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 import { GlobeIcon } from "lucide-react";
-import { useZCodeIntl } from "@/i18n/IntlProvider.js";
+import { useKnowLensIntl } from "@/i18n/IntlProvider.js";
 import { ToolLayout } from "@/ToolCallBlocks/ToolLayout.js";
 import type { ToolCallBlockRenderContext } from "@/ToolCallBlocks/shared.js";
 
@@ -15,7 +15,7 @@ export function getWebFetchPrimaryText(input: unknown): string {
 }
 
 export function WebFetchToolCallBlock(context: ToolCallBlockRenderContext) {
-  const { intl } = useZCodeIntl();
+  const { intl } = useKnowLensIntl();
   const { toolCall } = context.toolCallNode;
   const url = getWebFetchPrimaryText(toolCall.input);
   const primaryText = useMemo(() => <span className="min-w-0 truncate">{url}</span>, [url]);

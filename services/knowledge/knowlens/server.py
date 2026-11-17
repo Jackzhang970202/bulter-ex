@@ -19,8 +19,12 @@ from fastapi.responses import (FileResponse, JSONResponse, RedirectResponse, Res
 from fastapi.staticfiles import StaticFiles
 
 from . import (config, db, evolution, ingest, kb, llm, privacy, qa)
+from .experience_api import router as experience_router
+from .skills_api import router as skills_router
 
 app = FastAPI(title="dept-kb-agent")
+app.include_router(experience_router)
+app.include_router(skills_router)
 
 WEB = os.path.join(config.ROOT, "web")
 
@@ -67,7 +71,11 @@ async def _forward_to_leader(request: Request, leader: str, body: bytes):
 PUBLIC_API = ("/api/auth/status", "/api/auth/setup", "/api/auth/login",
               "/api/auth/logout", "/api/auth/oidc/", "/api/status",
               "/api/orchestrator/share/", "/api/desktop/update/check",
-              "/api/observability/")
+              "/api/observability/",
+              # Local desktop integrations: the service only listens on
+              # 127.0.0.1 and these endpoints back the desktop menu pages and
+              # the agent's experience hook.
+              "/api/experience", "/api/knowlens-skills")
 
 
 def _public_api(path):

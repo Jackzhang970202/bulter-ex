@@ -11,7 +11,7 @@ import {
   type BuiltinModelProviderId,
   type IPlatformService,
   type TelemetryUiMode,
-} from "@zcode/shared";
+} from "@knowlens/shared";
 import { logger } from "@/logger.js";
 
 export function resolveProviderTelemetryLabel(providerId: string): string {

@@ -1,5 +1,5 @@
-import { HostResponseTypes } from "@zcode/shared";
-import { setNetworkTelemetrySink, type NetworkObservation } from "@zcode/rpc";
+import { HostResponseTypes } from "@knowlens/shared";
+import { setNetworkTelemetrySink, type NetworkObservation } from "@knowlens/rpc";
 
 interface HostNetworkTelemetryParentPort {
   postMessage(message: unknown): void;

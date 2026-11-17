@@ -1,4 +1,4 @@
-import { mcpToolDisplayUiSchema } from "@zcode/shared/mcp-apps";
+import { mcpToolDisplayUiSchema } from "@knowlens/shared/mcp-apps";
 import type { PluginUiPresentation } from "../contract.js";
 
 /**

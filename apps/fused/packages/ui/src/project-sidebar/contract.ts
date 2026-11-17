@@ -1,4 +1,4 @@
-import type { Locale, RemoteTarget, UserInfo } from "@zcode/shared";
+import type { Locale, RemoteTarget, UserInfo } from "@knowlens/shared";
 import type { LucideIcon } from "lucide-react";
 import type {
   AppProps,
@@ -6,8 +6,8 @@ import type {
   RemoteWorkspaceRecoveryStatus,
 } from "@/app-shell/types.js";
 import type { Theme } from "@/useTheme.js";
-export { LEGACY_SINGLE_ROOT_PROJECT_PREFIX } from "@zcode/services";
-export type { WebRemoteControlMobileTaskView, WebRemoteControlStatus } from "@zcode/shared";
+export { LEGACY_SINGLE_ROOT_PROJECT_PREFIX } from "@knowlens/services";
+export type { WebRemoteControlMobileTaskView, WebRemoteControlStatus } from "@knowlens/shared";
 export interface ProjectDevice {
   id: string;
   label: string;
@@ -31,11 +31,11 @@ export {
   buildRemoteWorkspaceIdentity,
   buildServerRemoteWorkspaceIdentity,
   remoteHostIdFromWorkspaceIdentity,
-} from "@zcode/shared";
+} from "@knowlens/shared";
 export type {
   WindowHostTaskAddress,
   WindowHostControllerTaskActivity,
-} from "@zcode/shared/zcode-protocol-v4";
+} from "@knowlens/shared/knowlens-protocol-v4";
 export type {
   TaskGroup,
   TaskGroupColor,
@@ -50,7 +50,7 @@ export type {
   SaveProjectInput,
   IProjectService,
   IWindowControllerService,
-  IZCodeTaskService,
+  IKnowLensTaskService,
   WindowHostControllerMutation,
   WindowHostControllerFrame,
   WindowHostTaskUnreadSignal,
@@ -60,11 +60,11 @@ export type {
   RemoteProjectHost,
   IManagedWorktreeService,
   ManagedWorktreeGroup,
-} from "@zcode/services";
+} from "@knowlens/services";
 export type {
   ManagedWorktreeEntry,
   ManagedWorktreeTaskRef as ManagedWorktreeTask,
-} from "@zcode/shared";
+} from "@knowlens/shared";
 export interface ProjectAvailability {
   entryId?: string;
   /** 仅首次升级入口用于替换旧排序键，不改变项目身份。 */
@@ -86,7 +86,7 @@ export interface SidebarFileTreeOpenRequest {
   id: number;
   target: SidebarFileTreeTarget;
 }
-export type { AppNavigationTarget, AppNavigationHandler } from "@zcode/shared";
+export type { AppNavigationTarget, AppNavigationHandler } from "@knowlens/shared";
 
 export type ProjectTaskNavigationResult =
   | { status: "opened" }

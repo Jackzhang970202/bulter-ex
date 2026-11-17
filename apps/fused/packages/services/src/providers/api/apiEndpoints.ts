@@ -1,6 +1,6 @@
-import { buildRuntimeZCodeApiUrl, resolveZaiBusinessBaseUrl } from "@zcode/shared";
+import { buildRuntimeKnowLensApiUrl, resolveZaiBusinessBaseUrl } from "@knowlens/shared";
 
-export const ZCODE_CLIENT_SCENES_URL = buildRuntimeZCodeApiUrl(
+export const KNOWLENS_CLIENT_SCENES_URL = buildRuntimeKnowLensApiUrl(
   process.env,
   "/api/v1/client/scenes",
 );

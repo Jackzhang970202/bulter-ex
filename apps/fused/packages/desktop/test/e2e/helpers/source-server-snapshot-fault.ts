@@ -1,5 +1,5 @@
-import { BufferReader, BufferWriter, deserialize, serialize, VSBuffer } from "@zcode/rpc";
-import { ISourceServerManagementService } from "@zcode/services";
+import { BufferReader, BufferWriter, deserialize, serialize, VSBuffer } from "@knowlens/rpc";
+import { ISourceServerManagementService } from "@knowlens/services";
 
 interface SnapshotFault {
   requests: number[][];

@@ -1,4 +1,4 @@
-import { createOpenInEditorRemoteTarget } from "@zcode/shared";
+import { createOpenInEditorRemoteTarget } from "@knowlens/shared";
 import { useMemo } from "react";
 import { useOptionalTabStore } from "@/store/TabStoreProvider.js";
 import {

@@ -1,5 +1,5 @@
-import { Emitter, VSBuffer, type IMessagePassingProtocol } from "@zcode/rpc";
-import type { WebRemoteControlAppPayload, WebRemoteControlRpcFramePayload } from "@zcode/shared";
+import { Emitter, VSBuffer, type IMessagePassingProtocol } from "@knowlens/rpc";
+import type { WebRemoteControlAppPayload, WebRemoteControlRpcFramePayload } from "@knowlens/shared";
 
 export {
   ACKNOWLEDGED_WEB_REMOTE_CONTROL_RELAY_LIMITS,
@@ -161,7 +161,7 @@ export function createWebRemoteControlRelayProtocol({
       }
       seq += 1;
       const frame = {
-        zcode_type: "rpc-frame",
+        knowlens_type: "rpc-frame",
         bridgeSessionId,
         ...(bridgeGeneration !== undefined ? { bridgeGeneration } : {}),
         ...(recoveryId ? { recoveryId } : {}),
@@ -193,7 +193,7 @@ export function createWebRemoteControlRelayProtocol({
       if (
         disposed ||
         degraded ||
-        payload.zcode_type !== "rpc-frame" ||
+        payload.knowlens_type !== "rpc-frame" ||
         payload.bridgeSessionId !== bridgeSessionId
       ) {
         return;

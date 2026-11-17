@@ -1,4 +1,4 @@
-import type { OffPeakTaskRepo } from "@zcode/services/node";
+import type { OffPeakTaskRepo } from "@knowlens/services/node";
 import type { MainToSchedulerMessage } from "./schedulerProtocol.js";
 
 export const OFF_PEAK_DISPATCH_RETRY_BASE_MS = 30_000;

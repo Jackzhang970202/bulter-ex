@@ -1,12 +1,12 @@
 import type {
-  ZCodeModelTrajectoryMessage,
-  ZCodeModelTrajectoryRecord,
-  ZCodeModelTrajectoryUsage,
-} from "@zcode/services";
+  KnowLensModelTrajectoryMessage,
+  KnowLensModelTrajectoryRecord,
+  KnowLensModelTrajectoryUsage,
+} from "@knowlens/services";
 import { Fragment } from "react";
 import { cn } from "@/components/lib/utils.js";
 import { Badge } from "@/components/ui/badge.js";
-import { useZCodeIntl } from "@/i18n/IntlProvider.js";
+import { useKnowLensIntl } from "@/i18n/IntlProvider.js";
 import { ContentPartView, EmptyState, summarizeRecords } from "@/ModelTrajectoryPaneDetails.js";
 import { ExpandableTrajectoryMessage } from "@/ModelTrajectoryExpandableMessage.js";
 import { ModelTrajectoryErrorBlock } from "@/ModelTrajectoryErrorBlock.js";
@@ -20,7 +20,7 @@ import { TrajectorySectionTitle } from "@/ModelTrajectorySectionTitle.js";
 
 export { EmptyState, summarizeRecords } from "@/ModelTrajectoryPaneDetails.js";
 
-export type IntlShape = ReturnType<typeof useZCodeIntl>["intl"];
+export type IntlShape = ReturnType<typeof useKnowLensIntl>["intl"];
 
 export function CallCard({
   record,
@@ -29,9 +29,9 @@ export function CallCard({
   expansionKeyPrefix,
   intl,
 }: {
-  record: ZCodeModelTrajectoryRecord;
+  record: KnowLensModelTrajectoryRecord;
   index: number;
-  inputMessages: ZCodeModelTrajectoryMessage[];
+  inputMessages: KnowLensModelTrajectoryMessage[];
   expansionKeyPrefix?: string;
   intl: IntlShape;
 }) {
@@ -113,8 +113,8 @@ export function CallCard({
   );
 }
 
-function SourceTitle({ record, intl }: { record: ZCodeModelTrajectoryRecord; intl: IntlShape }) {
-  const callSource: NonNullable<ZCodeModelTrajectoryRecord["callSource"]> = record.callSource ?? {
+function SourceTitle({ record, intl }: { record: KnowLensModelTrajectoryRecord; intl: IntlShape }) {
+  const callSource: NonNullable<KnowLensModelTrajectoryRecord["callSource"]> = record.callSource ?? {
     kind: "main",
   };
   const labelId = sourceLabelId(callSource);
@@ -133,7 +133,7 @@ function SourceTitle({ record, intl }: { record: ZCodeModelTrajectoryRecord; int
   );
 }
 
-function sourceLabelId(callSource: NonNullable<ZCodeModelTrajectoryRecord["callSource"]>): string {
+function sourceLabelId(callSource: NonNullable<KnowLensModelTrajectoryRecord["callSource"]>): string {
   switch (callSource.querySource) {
     case "main_turn":
       return "modelTrajectory.source.main";
@@ -173,7 +173,7 @@ function MessageBlock({
   expansionKey,
   intl,
 }: {
-  message: ZCodeModelTrajectoryMessage;
+  message: KnowLensModelTrajectoryMessage;
   callStartedAt: string;
   callDurationMs?: number;
   isAlt: boolean;
@@ -181,7 +181,7 @@ function MessageBlock({
   intl: IntlShape;
 }) {
   // 调用时间按界面语言格式化（不跟系统语言）
-  const { locale } = useZCodeIntl();
+  const { locale } = useKnowLensIntl();
   // 只有已知角色才有 i18n key，未知角色直接展示原始 role，避免触发缺失 key。
   const knownRole = ["system", "user", "assistant", "tool"].includes(message.role);
   const roleLabel = knownRole
@@ -258,7 +258,7 @@ function ResponseBlock({
   expansionKeyPrefix,
   intl,
 }: {
-  response: NonNullable<ZCodeModelTrajectoryRecord["response"]>;
+  response: NonNullable<KnowLensModelTrajectoryRecord["response"]>;
   callStartedAt: string;
   callDurationMs?: number;
   startRowIndex: number;
@@ -273,7 +273,7 @@ function ResponseBlock({
   }
 
   const rows: Array<{
-    message: ZCodeModelTrajectoryMessage;
+    message: KnowLensModelTrajectoryMessage;
     roleLabel: string;
     key: string;
     visualRole?: "reasoning";
@@ -346,7 +346,7 @@ function ResponseMessageRow({
   expansionKey,
   intl,
 }: {
-  message: ZCodeModelTrajectoryMessage;
+  message: KnowLensModelTrajectoryMessage;
   roleLabel: string;
   visualRole?: "reasoning";
   callStartedAt: string;
@@ -356,7 +356,7 @@ function ResponseMessageRow({
   intl: IntlShape;
 }) {
   // 调用时间按界面语言格式化（不跟系统语言）
-  const { locale } = useZCodeIntl();
+  const { locale } = useKnowLensIntl();
   return (
     <ExpandableTrajectoryMessage
       message={message}
@@ -379,11 +379,11 @@ function CallMetadata({
   record,
   usage,
 }: {
-  record: ZCodeModelTrajectoryRecord;
-  usage?: ZCodeModelTrajectoryUsage;
+  record: KnowLensModelTrajectoryRecord;
+  usage?: KnowLensModelTrajectoryUsage;
 }) {
   // token 数与时间按界面语言格式化（不跟系统语言）
-  const { locale } = useZCodeIntl();
+  const { locale } = useKnowLensIntl();
   const items: Array<{ text: string; title?: string }> = [];
   if (typeof usage?.inputTokens === "number") {
     items.push({ text: `IN ${usage.inputTokens.toLocaleString(locale)}` });

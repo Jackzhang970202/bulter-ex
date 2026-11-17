@@ -1,5 +1,5 @@
-import { ServiceChannels } from "@zcode/shared";
-import type { McpAppsAppToolCallResult, McpAppsAppToolDescriptor } from "@zcode/shared/mcp-apps";
+import { ServiceChannels } from "@knowlens/shared";
+import type { McpAppsAppToolCallResult, McpAppsAppToolDescriptor } from "@knowlens/shared/mcp-apps";
 import { createServiceDescriptor } from "../descriptors.js";
 import type { PluginUiPluginScope } from "./contract.js";
 

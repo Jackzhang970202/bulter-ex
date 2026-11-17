@@ -11,7 +11,7 @@ import {
   BIGMODEL_PROVIDER_ID,
   ZAI_PROVIDER_ID,
   ZAI_CN_PROVIDER_ID,
-} from "@zcode/shared";
+} from "@knowlens/shared";
 import {
   TID_LOGIN_REGION_SWITCH,
   TID_LOGIN_USE_API_KEY_BUTTON,
@@ -19,15 +19,15 @@ import {
   TID_OAUTH_COPY_LOGIN_LINK,
   TID_OAUTH_ERROR,
   TID_OAUTH_LOGIN_BUTTON,
-} from "@zcode/shared/test-ids";
+} from "@knowlens/shared/test-ids";
 import { Alert, AlertDescription } from "./components/ui/alert.js";
 import { Button } from "./components/ui/button.js";
-import { ZCodeAboutLogo } from "@/components/ui/ZCodeAboutLogo.js";
+import { KnowLensAboutLogo } from "@/components/ui/KnowLensAboutLogo.js";
 import { useOAuth } from "./hooks/useOAuth.js";
-import { useZCodeIntl } from "./i18n/IntlProvider.js";
+import { useKnowLensIntl } from "./i18n/IntlProvider.js";
 import { LoginApiKeyForm } from "./login/LoginApiKeyForm.js";
 import { ThemeHeroVisual } from "./openWorkspacePageThemeHero.js";
-import { useZCodeStore } from "./store/StoreProvider.js";
+import { useKnowLensStore } from "./store/StoreProvider.js";
 import { DesktopOverlayWindowControls } from "@/DesktopOverlayWindowControls.js";
 import { toast } from "@/components/ui/toast.js";
 import type { useCredentialStoreRecovery } from "@/hooks/useCredentials.js";
@@ -46,7 +46,7 @@ export function CredentialStoreRecovery({
 }: {
   recovery: ReturnType<typeof useCredentialStoreRecovery>;
 }) {
-  const { intl } = useZCodeIntl();
+  const { intl } = useKnowLensIntl();
   const [confirming, setConfirming] = useState(false);
   const text = (id: Parameters<typeof intl.formatMessage>[0]["id"]) => intl.formatMessage({ id });
   return (
@@ -144,7 +144,7 @@ export function resolveLoginRegionForLocale(locale: string): SingleLoginRegion {
 }
 
 export function WelcomeScreen({ onComplete }: WelcomeScreenProps) {
-  const { intl } = useZCodeIntl();
+  const { intl } = useKnowLensIntl();
   return (
     <main className="relative h-full min-h-dvh overflow-hidden bg-background text-foreground">
       <ThemeHeroVisual className="absolute inset-0" />
@@ -191,7 +191,7 @@ export function shouldCompleteLoginFromExistingUser(params: {
 }
 
 export function LoginPanel({ active, onComplete }: LoginPanelProps) {
-  const { intl, locale, setLocalePreference } = useZCodeIntl();
+  const { intl, locale, setLocalePreference } = useKnowLensIntl();
   const {
     startLogin,
     cancel,
@@ -204,14 +204,14 @@ export function LoginPanel({ active, onComplete }: LoginPanelProps) {
     authorizeUrl,
     refreshProviders,
   } = useOAuth();
-  const user = useZCodeStore((s) => s.user);
-  const oauthError = useZCodeStore((s) => s.oauthError);
-  const setOAuthError = useZCodeStore((s) => s.setOAuthError);
-  const oauthSuccessSeq = useZCodeStore((s) => s.oauthSuccessSeq);
-  const lastOAuthSuccessProvider = useZCodeStore((s) => s.lastOAuthSuccessProvider);
-  const loginEntryRequest = useZCodeStore((s) => s.loginEntryRequest);
-  const clearLoginEntryRequest = useZCodeStore((s) => s.clearLoginEntryRequest);
-  const markLoginEntryAttemptStatus = useZCodeStore((s) => s.markLoginEntryAttemptStatus);
+  const user = useKnowLensStore((s) => s.user);
+  const oauthError = useKnowLensStore((s) => s.oauthError);
+  const setOAuthError = useKnowLensStore((s) => s.setOAuthError);
+  const oauthSuccessSeq = useKnowLensStore((s) => s.oauthSuccessSeq);
+  const lastOAuthSuccessProvider = useKnowLensStore((s) => s.lastOAuthSuccessProvider);
+  const loginEntryRequest = useKnowLensStore((s) => s.loginEntryRequest);
+  const clearLoginEntryRequest = useKnowLensStore((s) => s.clearLoginEntryRequest);
+  const markLoginEntryAttemptStatus = useKnowLensStore((s) => s.markLoginEntryAttemptStatus);
   // KnowLens has no hosted account: configure a model provider API key directly.
   const [loginMode, setLoginMode] = useState<"providers" | "apiKey">("apiKey");
   const [loginRegion, setLoginRegion] = useState<SingleLoginRegion>(() =>
@@ -642,7 +642,7 @@ function KnowLensWelcomePanel({
 }: {
   onComplete: (reason: LoginCompleteReason) => void | Promise<void>;
 }) {
-  const { locale } = useZCodeIntl();
+  const { locale } = useKnowLensIntl();
   const zh = String(locale).toLowerCase().startsWith("zh");
   return (
     <div className="flex flex-col gap-5">
@@ -691,7 +691,7 @@ function LoginPanelLogo() {
       aria-label="KnowLens"
       role="img"
     >
-      <ZCodeAboutLogo className="h-auto w-10" />
+      <KnowLensAboutLogo className="h-auto w-10" />
     </div>
   );
 }

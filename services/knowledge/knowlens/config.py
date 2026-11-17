@@ -15,7 +15,7 @@ load_dotenv(os.path.join(ROOT, ".env"), override=False)
 # ── Brand ──
 APP_NAME = "知鉴"
 APP_NAME_EN = "KnowLens"
-VERSION = "0.3.0"
+VERSION = "0.4.0"
 TAGLINE = "有出处的回答，会进化的知识"
 
 # ── Paths ──

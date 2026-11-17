@@ -1,6 +1,6 @@
-import { ServiceChannels } from "@zcode/shared";
-import { TID_SSH_PASSWORD_INPUT } from "@zcode/shared/test-ids";
-import type { RemoteProjectDirectory } from "@zcode/services";
+import { ServiceChannels } from "@knowlens/shared";
+import { TID_SSH_PASSWORD_INPUT } from "@knowlens/shared/test-ids";
+import type { RemoteProjectDirectory } from "@knowlens/services";
 import {
   clearAppData,
   setInputValueByTestIdDom,

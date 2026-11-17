@@ -1,4 +1,4 @@
-import type { WebRemoteControlRpcTransportFault } from "@zcode/shared";
+import type { WebRemoteControlRpcTransportFault } from "@knowlens/shared";
 
 interface PendingDeadlineEntry {
   queuedAt: number;

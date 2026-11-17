@@ -1,16 +1,16 @@
 import {
   BIGMODEL_PROVIDER_ID,
   BUILTIN_MODEL_PROVIDER_IDS,
-  DEFAULT_ZCODE_ENDPOINT_ORIGIN,
+  DEFAULT_KNOWLENS_ENDPOINT_ORIGIN,
   isTrustedCodingPlanWebviewOrigin,
   isZaiCodingPlanProviderId,
-  normalizeZCodeEndpointOrigin,
-  type ZCodeEnv,
+  normalizeKnowLensEndpointOrigin,
+  type KnowLensEnv,
   type OAuthProviderId,
-  ZCODE_ENV,
+  KNOWLENS_ENV,
   ZAI_PROVIDER_ID,
-} from "@zcode/shared";
-import type { CodingPlanWebviewLocale } from "@zcode/shared";
+} from "@knowlens/shared";
+import type { CodingPlanWebviewLocale } from "@knowlens/shared";
 import type { CodingPlanFunnelContext } from "@/lib/codingPlanFunnelTelemetry.js";
 import type { CodingPlanProviderId } from "@/settings/model-provider-section/constants.js";
 
@@ -19,7 +19,7 @@ export type CodingPlanPurchaseAudience = "personal" | "team";
 
 export interface CodingPlanEmbeddedCredentials {
   zaiAccessToken?: string | null;
-  zcodeJwtToken?: string | null;
+  knowlensJwtToken?: string | null;
   bigmodelAccessToken?: string | null;
 }
 
@@ -57,18 +57,18 @@ export interface ResolveCodingPlanEmbeddedOriginOptions {
   endpointOrigin: string;
   e2eStoreBridgeEnabled?: boolean;
   overrideOrigin?: string | null;
-  zcodeEnv?: ZCodeEnv;
+  knowlensEnv?: KnowLensEnv;
 }
 
 export const CODING_PLAN_WEBVIEW_OVERRIDE_ENV_KEY = "VITE_CODING_PLAN_WEBVIEW_ORIGIN";
 const CODING_PLAN_WEBVIEW_CREDENTIAL_LOCAL_STORAGE_KEYS = [
   "oauth:zai:access_token",
-  "zcodejwttoken",
+  "knowlensjwttoken",
   "oauth:bigmodel:access_token",
   "oauth:zai_cn:access_token",
   "oauth:active_provider",
 ] as const;
-const CODING_PLAN_REPORT_CONTEXT_STORAGE_KEY = "zcode:coding-plan:report-context";
+const CODING_PLAN_REPORT_CONTEXT_STORAGE_KEY = "knowlens:coding-plan:report-context";
 
 export function resolveCodingPlanWebsiteProvider(
   providerId: CodingPlanProviderId,
@@ -84,23 +84,23 @@ export function resolveCodingPlanEmbeddedOrigin({
   endpointOrigin,
   e2eStoreBridgeEnabled,
   overrideOrigin,
-  zcodeEnv = ZCODE_ENV,
+  knowlensEnv = KNOWLENS_ENV,
 }: ResolveCodingPlanEmbeddedOriginOptions): string {
   const normalizedOverride = overrideOrigin?.trim();
   if (
     normalizedOverride &&
     isTrustedCodingPlanWebviewOrigin(normalizedOverride, { e2eStoreBridgeEnabled })
   ) {
-    return normalizeZCodeEndpointOrigin(normalizedOverride);
+    return normalizeKnowLensEndpointOrigin(normalizedOverride);
   }
-  // Bug 原因：本地开发默认注入 ZCODE_ENV=production，不能仅凭 Vite DEV 就打开未启动的官网本地页。
-  if (dev && zcodeEnv === "test") {
+  // Bug 原因：本地开发默认注入 KNOWLENS_ENV=production，不能仅凭 Vite DEV 就打开未启动的官网本地页。
+  if (dev && knowlensEnv === "test") {
     return "http://localhost:3000";
   }
-  const normalizedEndpointOrigin = normalizeZCodeEndpointOrigin(endpointOrigin);
+  const normalizedEndpointOrigin = normalizeKnowLensEndpointOrigin(endpointOrigin);
   return isTrustedCodingPlanWebviewOrigin(normalizedEndpointOrigin, { e2eStoreBridgeEnabled })
     ? normalizedEndpointOrigin
-    : DEFAULT_ZCODE_ENDPOINT_ORIGIN;
+    : DEFAULT_KNOWLENS_ENDPOINT_ORIGIN;
 }
 
 export function buildCodingPlanEmbeddedWebviewUrl({
@@ -121,7 +121,7 @@ export function buildCodingPlanEmbeddedWebviewUrl({
   audience?: CodingPlanPurchaseAudience;
   teamPlanKey?: string | null;
 }): string {
-  const url = new URL("/coding-plan", normalizeZCodeEndpointOrigin(origin));
+  const url = new URL("/coding-plan", normalizeKnowLensEndpointOrigin(origin));
   url.searchParams.set("provider", provider);
   url.searchParams.set("embedded", "app");
   url.searchParams.set("lang", codingPlanLocaleToWebsiteLang(locale));
@@ -187,7 +187,7 @@ export function createCodingPlanAuthInjectionScript({
   provider: CodingPlanWebsiteProvider;
   credentials: CodingPlanEmbeddedCredentials;
   theme: CodingPlanEmbeddedTheme;
-  // App 当前 locale，写入 window.__zcodeLang__ 供 zcodeBridge.getLang() 读取，
+  // App 当前 locale，写入 window.__knowlensLang__ 供 knowlensBridge.getLang() 读取，
   // 并附带在 auth-ready 事件 detail 里让官网一次性同步初始语言。
   locale: CodingPlanWebviewLocale | null;
   reportContext?: CodingPlanEmbeddedReportContext | null;
@@ -196,16 +196,16 @@ export function createCodingPlanAuthInjectionScript({
     provider === "zai"
       ? {
           "oauth:zai:access_token": credentials.zaiAccessToken?.trim() || null,
-          zcodejwttoken: credentials.zcodeJwtToken?.trim() || null,
+          knowlensjwttoken: credentials.knowlensJwtToken?.trim() || null,
           "oauth:bigmodel:access_token": null,
         }
       : {
           "oauth:zai:access_token": null,
-          // zcodejwttoken 是 zcode-plan 域通用凭证（BigModel OAuth callback 同样落盘），
+          // knowlensjwttoken 是 knowlens-plan 域通用凭证（BigModel OAuth callback 同样落盘），
           // 官网用它查 billing/balance 判定 Start Plan 是否使用中；BigModel 分支缺失注入
           // 会导致官网 Start Plan 卡因查不到权益而误显示「已过期」。业务接口仍走
           // oauth:bigmodel:access_token，互不污染。
-          zcodejwttoken: credentials.zcodeJwtToken?.trim() || null,
+          knowlensjwttoken: credentials.knowlensJwtToken?.trim() || null,
           "oauth:bigmodel:access_token": credentials.bigmodelAccessToken?.trim() || null,
         };
   values["oauth:active_provider"] = loginProvider ?? null;
@@ -222,20 +222,20 @@ export function createCodingPlanAuthInjectionScript({
   return `(() => {
   ${expectedUrl ? `if (window.location.href !== ${JSON.stringify(expectedUrl)}) return;` : ""}
   ${storageUpdates}
-  const zcodeTheme = ${JSON.stringify(theme)};
-  document.documentElement.classList.toggle("dark", zcodeTheme === "zai-dark");
-  document.documentElement.classList.toggle("theme-zai-light", zcodeTheme === "zai-light");
-  document.documentElement.classList.toggle("theme-zai-dark", zcodeTheme === "zai-dark");
-  localStorage.setItem("zcode-theme", zcodeTheme);
-  localStorage.setItem("zcode:coding-plan:embedded", "app");
-  // 写入当前 App locale，供官网 zcodeBridge.getLang() 读取。
+  const knowlensTheme = ${JSON.stringify(theme)};
+  document.documentElement.classList.toggle("dark", knowlensTheme === "zai-dark");
+  document.documentElement.classList.toggle("theme-zai-light", knowlensTheme === "zai-light");
+  document.documentElement.classList.toggle("theme-zai-dark", knowlensTheme === "zai-dark");
+  localStorage.setItem("knowlens-theme", knowlensTheme);
+  localStorage.setItem("knowlens:coding-plan:embedded", "app");
+  // 写入当前 App locale，供官网 knowlensBridge.getLang() 读取。
   // 注意：这是注入 webview 执行的原始 JS，不能用 TS 语法（如 as any）。
-  window.__zcodeLang__ = ${JSON.stringify(resolvedLocale)};
-  const zcodeReportContext = ${JSON.stringify(normalizedReportContext)};
-  window.__zcodeReportContext__ = zcodeReportContext;
-  localStorage.setItem(${JSON.stringify(CODING_PLAN_REPORT_CONTEXT_STORAGE_KEY)}, JSON.stringify(zcodeReportContext));
-  window.dispatchEvent(new CustomEvent("zcode-coding-plan-auth-ready", {
-    detail: { ...${JSON.stringify({ provider, locale: resolvedLocale })}, reportContext: zcodeReportContext },
+  window.__knowlensLang__ = ${JSON.stringify(resolvedLocale)};
+  const knowlensReportContext = ${JSON.stringify(normalizedReportContext)};
+  window.__knowlensReportContext__ = knowlensReportContext;
+  localStorage.setItem(${JSON.stringify(CODING_PLAN_REPORT_CONTEXT_STORAGE_KEY)}, JSON.stringify(knowlensReportContext));
+  window.dispatchEvent(new CustomEvent("knowlens-coding-plan-auth-ready", {
+    detail: { ...${JSON.stringify({ provider, locale: resolvedLocale })}, reportContext: knowlensReportContext },
   }));
 })()`;
 }
@@ -290,13 +290,13 @@ export function createCodingPlanCredentialClearScript(): string {
     localStorage.removeItem(key);
   }
   localStorage.removeItem(${JSON.stringify(CODING_PLAN_REPORT_CONTEXT_STORAGE_KEY)});
-  delete window.__zcodeReportContext__;
+  delete window.__knowlensReportContext__;
 })()`;
 }
 
 export function createCodingPlanScrollbarHideScript(): string {
   return `(() => {
-  const styleId = "zcode-coding-plan-hide-scrollbar";
+  const styleId = "knowlens-coding-plan-hide-scrollbar";
   if (document.getElementById(styleId)) return;
   const style = document.createElement("style");
   style.id = styleId;
@@ -322,24 +322,24 @@ body::-webkit-scrollbar,
 /**
  * 生成「更新 webview 当前 locale」的注入脚本。
  * App locale 运行时变化时对 webview executeJavaScript 此脚本：
- * 重写 window.__zcodeLang__ 并派发 zcode-coding-plan-lang-change 事件，
- * 官网侧（zcodeBridge.onLangChange 或 window 监听）据此无感切换语言。
+ * 重写 window.__knowlensLang__ 并派发 knowlens-coding-plan-lang-change 事件，
+ * 官网侧（knowlensBridge.onLangChange 或 window 监听）据此无感切换语言。
  */
 export function createCodingPlanLangInjectionScript(locale: CodingPlanWebviewLocale): string {
   const resolvedLocale: CodingPlanWebviewLocale = locale === "zh-CN" ? "zh-CN" : "en-US";
   return `(() => {
   // 注意：注入 webview 执行的原始 JS，不能用 TS 语法（如 as any）。
-  window.__zcodeLang__ = ${JSON.stringify(resolvedLocale)};
-  window.dispatchEvent(new CustomEvent("zcode-coding-plan-lang-change", {
+  window.__knowlensLang__ = ${JSON.stringify(resolvedLocale)};
+  window.dispatchEvent(new CustomEvent("knowlens-coding-plan-lang-change", {
     detail: ${JSON.stringify({ locale: resolvedLocale })},
   }));
 })()`;
 }
 
 export function getCodingPlanCredentialKeys(provider: CodingPlanWebsiteProvider): string[] {
-  // zcodejwttoken 对两个 provider 都加载：它是 zcode-plan 域通用凭证，
-  // BigModel OAuth callback 同样落盘（见 resolveBigModelStartPlanZcodeJwt）。
+  // knowlensjwttoken 对两个 provider 都加载：它是 knowlens-plan 域通用凭证，
+  // BigModel OAuth callback 同样落盘（见 resolveBigModelStartPlanKnowLensJwt）。
   return provider === "zai"
-    ? [`oauth:${ZAI_PROVIDER_ID}:access_token`, "zcodejwttoken"]
-    : [`oauth:${BIGMODEL_PROVIDER_ID}:access_token`, "zcodejwttoken"];
+    ? [`oauth:${ZAI_PROVIDER_ID}:access_token`, "knowlensjwttoken"]
+    : [`oauth:${BIGMODEL_PROVIDER_ID}:access_token`, "knowlensjwttoken"];
 }

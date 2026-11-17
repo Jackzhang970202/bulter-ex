@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>经验中心 · KnowLens</title>
+<style>
+  :root{--bg:#f7f3eb;--panel:#fffdf8;--ink:#211f1a;--sub:#575247;--line:#e3dccd;--brand:#c0663f;--soft:#f6e6dc;--ok:#3f7a5e;--err:#a33d26}
+  *{box-sizing:border-box} body{margin:0;font:14px/1.6 "Segoe UI","Microsoft YaHei",system-ui,sans-serif;background:var(--bg);color:var(--ink)}
+  header{display:flex;align-items:center;gap:12px;padding:18px 24px;border-bottom:1px solid var(--line);background:var(--panel)}
+  header h1{font-size:18px;margin:0;font-weight:600} .spacer{flex:1}
+  input,select,textarea,button{font:inherit;color:inherit}
+  input,select,textarea{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:7px 10px}
+  button{background:var(--brand);color:#fffdf8;border:0;border-radius:8px;padding:7px 14px;cursor:pointer}
+  button.ghost{background:transparent;color:var(--sub);border:1px solid var(--line)}
+  main{max-width:1080px;margin:0 auto;padding:20px 24px 60px}
+  .tabs{display:flex;gap:6px;margin-bottom:16px}
+  .tabs button{background:transparent;color:var(--sub);border:1px solid transparent}
+  .tabs button.active{background:var(--soft);color:var(--ink);border-color:var(--line)}
+  section{display:none} section.active{display:block}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:12px}
+  .muted{color:var(--sub)} .small{font-size:12px}
+  .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  .pill{display:inline-block;padding:2px 8px;border-radius:99px;background:var(--soft);font-size:12px}
+  .list{display:flex;flex-direction:column;gap:8px}
+  .item{border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:var(--panel)}
+  .item b{font-weight:600}
+  pre{white-space:pre-wrap;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:12px;max-height:520px;overflow:auto}
+  .danger{background:transparent;color:var(--err);border:1px solid var(--err)}
+</style>
+</head>
+<body>
+<header>
+  <h1>经验中心</h1>
+  <span class="pill" id="scopePill">工作区</span>
+  <div class="spacer"></div>
+  <label class="small muted">工作区</label>
+  <input id="workspace" style="width:220px" />
+  <select id="scope">
+    <option value="workspace">工作区</option>
+    <option value="global">全局</option>
+  </select>
+  <button class="ghost" id="refresh">刷新</button>
+</header>
+<main>
+  <div class="tabs">
+    <button data-tab="candidates" class="active">候选</button>
+    <button data-tab="rules">规则</button>
+    <button data-tab="digest">发行版</button>
+    <button data-tab="settings">设置</button>
+  </div>
+
+  <section id="tab-candidates" class="active">
+    <div class="card">
+      <div class="row" style="margin-bottom:10px">
+        <input id="candStatement" placeholder="记录一条经验/规则…" style="flex:1;min-width:260px" />
+        <select id="candKind"><option value="rule">规则</option><option value="experience">经验</option><option value="failure">失败</option></select>
+        <button id="addCand">添加候选</button>
+      </div>
+      <div class="list" id="candList"></div>
+    </div>
+  </section>
+
+  <section id="tab-rules">
+    <div class="card">
+      <div class="row" style="margin-bottom:10px">
+        <input id="ruleStatement" placeholder="直接新增一条已审核规则…" style="flex:1;min-width:260px" />
+        <button id="addRule">新增规则</button>
+      </div>
+      <div class="list" id="ruleList"></div>
+    </div>
+  </section>
+
+  <section id="tab-digest">
+    <div class="card">
+      <div class="row" style="justify-content:space-between">
+        <b>当前发行版</b><span class="muted small" id="digestMeta"></span>
+      </div>
+      <pre id="digestBody">暂无发行版</pre>
+    </div>
+  </section>
+
+  <section id="tab-settings">
+    <div class="card">
+      <div class="row"><label><input type="checkbox" id="autoExtract" /> 启用自动抽取（默认关闭）</label></div>
+      <p class="muted small">自动抽取会在后台调用模型生成候选；关闭时只通过手动添加和反馈生成候选。</p>
+      <button id="saveSettings">保存设置</button>
+    </div>
+  </section>
+</main>
+<script>
+const $ = (s) => document.querySelector(s);
+const params = new URLSearchParams(location.search);
+let workspace = params.get("workspace") || localStorage.getItem("kl-exp-ws") || "default";
+let scope = params.get("scope") || "workspace";
+$("#workspace").value = workspace;
+$("#scope").value = scope;
+
+function api(path){ return "/api/experience" + path + "?workspace=" + encodeURIComponent(workspace) + "&scope=" + scope; }
+async function json(url, options){ const r = await fetch(url, options); if(!r.ok) throw new Error(await r.text()); return r.json(); }
+function esc(v){ return String(v ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c])); }
+
+document.querySelectorAll(".tabs button").forEach(b => b.onclick = () => {
+  document.querySelectorAll(".tabs button").forEach(x => x.classList.toggle("active", x === b));
+  document.querySelectorAll("section").forEach(s => s.classList.toggle("active", s.id === "tab-" + b.dataset.tab));
+});
+
+async function loadCandidates(){
+  const d = await json(api("/candidates"));
+  $("#candList").innerHTML = d.items.length ? d.items.map(c => `
+    <div class="item">
+      <div class="row"><b>${esc(c.statement)}</b><span class="pill">${esc(c.kind)}</span><span class="muted small">出现 ${c.times_seen} 次</span></div>
+      <div class="row" style="margin-top:8px">
+        <button data-approve="${esc(c.id)}">通过</button>
+        <button class="danger" data-reject="${esc(c.id)}">拒绝</button>
+      </div>
+    </div>`).join("") : '<p class="muted">暂无待审核候选</p>';
+  $("#candList").querySelectorAll("[data-approve]").forEach(b => b.onclick = async () => {
+    await json(api("/candidates/" + encodeURIComponent(b.dataset.approve) + "/approve"), {method:"POST",headers:{"Content-Type":"application/json"},body:"{}"});
+    await refresh();
+  });
+  $("#candList").querySelectorAll("[data-reject]").forEach(b => b.onclick = async () => {
+    await json(api("/candidates/" + encodeURIComponent(b.dataset.reject) + "/reject"), {method:"POST"});
+    await refresh();
+  });
+}
+async function loadRules(){
+  const d = await json(api("/rules"));
+  $("#ruleList").innerHTML = d.items.length ? d.items.map(r => `
+    <div class="item"><div class="row"><b>${esc(r.statement)}</b><span class="muted small">R${r.id}</span></div></div>`).join("") : '<p class="muted">暂无规则</p>';
+}
+async function loadDigest(){
+  const d = await json(api("/digest"));
+  $("#digestMeta").textContent = d.current ? `v${d.current.ver} · ${d.current.bytes} B` : "";
+  $("#digestBody").textContent = (d.current && d.current.content) || "暂无发行版";
+}
+async function loadSettings(){
+  const d = await json(api("/settings"));
+  $("#autoExtract").checked = Boolean(d.settings.auto_extract);
+}
+async function refresh(){
+  localStorage.setItem("kl-exp-ws", workspace);
+  $("#scopePill").textContent = scope === "global" ? "全局" : "工作区";
+  await Promise.all([loadCandidates(), loadRules(), loadDigest(), loadSettings()]);
+}
+$("#refresh").onclick = refresh;
+$("#workspace").onchange = e => { workspace = e.target.value.trim() || "default"; refresh(); };
+$("#scope").onchange = e => { scope = e.target.value; refresh(); };
+$("#addCand").onclick = async () => {
+  const statement = $("#candStatement").value.trim(); if(!statement) return;
+  await json("/api/experience/candidates", {method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({workspace,scope,statement,kind:$("#candKind").value})});
+  $("#candStatement").value = ""; await refresh();
+};
+$("#addRule").onclick = async () => {
+  const statement = $("#ruleStatement").value.trim(); if(!statement) return;
+  await json("/api/experience/rules", {method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({workspace,scope,statement})});
+  $("#ruleStatement").value = ""; await refresh();
+};
+$("#saveSettings").onclick = async () => {
+  await json("/api/experience/settings", {method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({workspace,scope,auto_extract:$("#autoExtract").checked})});
+  await refresh();
+};
+refresh().catch(e => { $("#candList").innerHTML = '<p class="danger">加载失败：' + esc(e.message) + '</p>'; });
+</script>
+</body>
+</html>

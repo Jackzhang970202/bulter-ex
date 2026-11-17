@@ -1,6 +1,6 @@
 import { useMemo } from "react";
-import { ZCODE_PLUGIN_MENTION_ERROR_CODES } from "@zcode/shared";
-import { useZCodeIntl } from "@/i18n/IntlProvider.js";
+import { KNOWLENS_PLUGIN_MENTION_ERROR_CODES } from "@knowlens/shared";
+import { useKnowLensIntl } from "@/i18n/IntlProvider.js";
 import { resolveLocalizedText } from "@/extension-slots/domain/slotSelectors.js";
 import { useComposerMentionSlot } from "@/extension-slots/adapters/useComposerMentionSlot.js";
 import type { ComposerMentionSlotProps } from "@/extension-slots/contract.js";
@@ -16,7 +16,7 @@ import type { MentionItem } from "@/mentions/mentionTypes.js";
 export function useExtensionMentionGroups(
   props: ComposerMentionSlotProps,
 ): MentionResultGroup<MentionItem>[] {
-  const { intl, locale } = useZCodeIntl();
+  const { intl, locale } = useKnowLensIntl();
   const groups = useComposerMentionSlot(props);
   return useMemo(
     () =>
@@ -51,7 +51,7 @@ export function useExtensionMentionGroups(
               : group.state === "error"
                 ? intl.formatMessage({
                     id:
-                      group.errorCode === ZCODE_PLUGIN_MENTION_ERROR_CODES.toolDenied
+                      group.errorCode === KNOWLENS_PLUGIN_MENTION_ERROR_CODES.toolDenied
                         ? "extensions.mention.denied"
                         : "extensions.mention.failed",
                   })

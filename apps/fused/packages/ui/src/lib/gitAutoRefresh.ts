@@ -1,4 +1,4 @@
-import type { GitRepositorySummary, SystemInfo } from "@zcode/shared";
+import type { GitRepositorySummary, SystemInfo } from "@knowlens/shared";
 
 export interface GitAutoRefreshWatchPath {
   path: string;

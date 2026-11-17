@@ -1,9 +1,9 @@
 import type { TaskChatMessage as ChatMessage } from "@/lib/taskChatMessageTypes.js";
 import { shouldExposeE2EStoreBridge } from "@/lib/e2eStoreBridge.js";
-import type { IBotsService, IZCodeAgentService, IZCodeTaskService } from "@zcode/services";
+import type { IBotsService, IKnowLensAgentService, IKnowLensTaskService } from "@knowlens/services";
 import type { TaskListE2EActions } from "@/lib/taskListE2EActions.js";
 import { useEffect } from "react";
-import type { Locale } from "@zcode/shared";
+import type { Locale } from "@knowlens/shared";
 
 // Vite 注入的 import.meta.env 类型声明
 declare global {
@@ -20,7 +20,7 @@ export interface TestActions extends TaskListE2EActions {
   /** 受控 E2E 输入走真实 Host Bot 服务与 CLI admission，不伪造队列投影。 */
   sendBotMessage: IBotsService["handleInboundMessage"];
   /** 受控材料夹具走真实任务服务、上传与 CLI 队列，不注入 UI row。 */
-  submitBotGroupInput: NonNullable<IZCodeTaskService["submitBotGroupInput"]>;
+  submitBotGroupInput: NonNullable<IKnowLensTaskService["submitBotGroupInput"]>;
   /** 获取当前主题 */
   getTheme: () => string;
   /** 设置主题 */
@@ -33,18 +33,18 @@ export interface TestActions extends TaskListE2EActions {
   setChatMessages: (messages: ChatMessage[]) => void;
   /** 获取当前 mock 消息数量 */
   getChatMessageCount: () => number;
-  /** E2E 通过真实 zcodeAgentService 拉取插件 overview */
-  getPluginsOverview: IZCodeAgentService["getPluginsOverview"];
-  /** E2E 通过真实 zcodeAgentService 添加 marketplace */
-  addPluginMarketplace: IZCodeAgentService["addPluginMarketplace"];
-  /** E2E 通过真实 zcodeAgentService 刷新 marketplace */
-  updatePluginMarketplace: IZCodeAgentService["updatePluginMarketplace"];
-  /** E2E 通过真实 zcodeAgentService 安装 marketplace plugin */
-  installPlugin: IZCodeAgentService["installPlugin"];
-  /** E2E 通过真实 zcodeAgentService 触发插件 discover */
-  listPlugins: IZCodeAgentService["listPlugins"];
-  /** E2E 通过真实 zcodeAgentService 查询 Workspace/Session Plugin catalog */
-  getPluginReferenceCatalog: IZCodeAgentService["getPluginReferenceCatalog"];
+  /** E2E 通过真实 knowlensAgentService 拉取插件 overview */
+  getPluginsOverview: IKnowLensAgentService["getPluginsOverview"];
+  /** E2E 通过真实 knowlensAgentService 添加 marketplace */
+  addPluginMarketplace: IKnowLensAgentService["addPluginMarketplace"];
+  /** E2E 通过真实 knowlensAgentService 刷新 marketplace */
+  updatePluginMarketplace: IKnowLensAgentService["updatePluginMarketplace"];
+  /** E2E 通过真实 knowlensAgentService 安装 marketplace plugin */
+  installPlugin: IKnowLensAgentService["installPlugin"];
+  /** E2E 通过真实 knowlensAgentService 触发插件 discover */
+  listPlugins: IKnowLensAgentService["listPlugins"];
+  /** E2E 通过真实 knowlensAgentService 查询 Workspace/Session Plugin catalog */
+  getPluginReferenceCatalog: IKnowLensAgentService["getPluginReferenceCatalog"];
 }
 
 declare global {

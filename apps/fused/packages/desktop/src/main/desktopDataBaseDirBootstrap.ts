@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
-import { setDataBaseDir } from "@zcode/services/node";
+import { setDataBaseDir } from "@knowlens/services/node";
 
 export function resolveBootstrapSettingsFile(homePath: string = homedir()): string {
   // Keep the bootstrap settings in the same app-data root as the services.

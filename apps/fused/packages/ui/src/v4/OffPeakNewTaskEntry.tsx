@@ -1,11 +1,11 @@
 import { useCodingPlanEntryGate } from "@/settings/CodingPlanEntryButton.js";
-/* New task 页闲时任务入口（Figma ⚫️ Z.ai - Zcode / node 5488-3978；spec §5「模板」/ D30-4 第二入口）。
+/* New task 页闲时任务入口（Figma ⚫️ Z.ai - KnowLens / node 5488-3978；spec §5「模板」/ D30-4 第二入口）。
    引导横幅「Use free run Idle-time task」+ Client Scenes 模板卡（预填创建表单，Customize=空白）。
    灰度未命中不渲染（D31）；横幅可关闭（本会话内，D28「关闭后下次登录/重启再开」→ session 级）。
    点击卡片：暂存预填草稿 → 打开 Automations 主视图（idle tab）创建表单消费草稿。
    入口位于草稿页底部固定区（距底 38px），模板恢复为桌面三列横排、窄屏单列；
    业务逻辑（灰度、Coding Plan 判定、Upgrade Toast、草稿预填、埋点）保持不变。 */
-import { BUILTIN_MODEL_PROVIDER_IDS } from "@zcode/shared";
+import { BUILTIN_MODEL_PROVIDER_IDS } from "@knowlens/shared";
 import { Megaphone, Moon, X } from "lucide-react";
 import { ClientSceneLucideIcon } from "@/components/ClientSceneLucideIcon.js";
 import {
@@ -15,7 +15,7 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip.js";
 import { toast } from "@/components/ui/toast.js";
-import { useZCodeIntl } from "@/i18n/IntlProvider.js";
+import { useKnowLensIntl } from "@/i18n/IntlProvider.js";
 import { useProviderSettingsView } from "@/hooks/useProviderSettingsView.js";
 import { useOffPeakEligibility } from "@/hooks/useOffPeakEligibility.js";
 import { useServices } from "@/hooks/useServices.js";
@@ -42,7 +42,7 @@ interface OffPeakNewTaskEntryProps {
 }
 
 export function OffPeakNewTaskEntry({ onOpenAutomations }: OffPeakNewTaskEntryProps) {
-  const { intl, locale } = useZCodeIntl();
+  const { intl, locale } = useKnowLensIntl();
   const { clientScenesService } = useServices();
   const { offPeak: remoteOffPeakTemplates } = useAutomationTemplates(clientScenesService);
   const offPeakTemplates = useMemo(

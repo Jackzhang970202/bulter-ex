@@ -1,0 +1,11 @@
+{
+  "name": "knowlens-compact-microcompact-e2e",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dry-run": "node run.mjs --dry-run",
+    "e2e": "node run.mjs",
+    "docker:build": "docker build -f Dockerfile -t knowlens-compact-microcompact ../..",
+    "docker:e2e": "docker run --rm -e KNOWLENS_API_KEY knowlens-compact-microcompact"
+  }
+}

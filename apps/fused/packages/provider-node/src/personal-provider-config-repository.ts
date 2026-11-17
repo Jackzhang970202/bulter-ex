@@ -6,8 +6,8 @@ import {
   type PersonalProviderConfigRepository,
   type ProviderConfigLayerSnapshot,
   type ProviderConfigLayerUpdate,
-} from "@zcode/provider";
-import { atomicWritePrivateTextFile, withFileLock } from "@zcode/shared/node";
+} from "@knowlens/provider";
+import { atomicWritePrivateTextFile, withFileLock } from "@knowlens/shared/node";
 import {
   decodeProviderConfigFile,
   encodeProviderConfigFile,

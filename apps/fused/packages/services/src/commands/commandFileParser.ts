@@ -1,4 +1,4 @@
-import type { CommandConfig } from "@zcode/shared";
+import type { CommandConfig } from "@knowlens/shared";
 
 export type CommandFileFormat = "markdown";
 

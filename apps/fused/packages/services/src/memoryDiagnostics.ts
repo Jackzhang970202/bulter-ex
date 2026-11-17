@@ -1,9 +1,9 @@
-import type { IDisposable } from "@zcode/rpc";
+import type { IDisposable } from "@knowlens/rpc";
 import {
   createMemoryDiagnosticsRegistry,
   type MemoryDiagnosticsProvider,
   type MemoryDiagnosticsRegistry,
-} from "@zcode/shared";
+} from "@knowlens/shared";
 
 /**
  * services 进程级内存诊断计数器注册表。

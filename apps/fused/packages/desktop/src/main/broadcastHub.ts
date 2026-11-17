@@ -5,8 +5,8 @@ import {
   broadcastMessageSchema,
   formatZodError,
   hostResponseMessageSchema,
-} from "@zcode/shared";
-import type { BroadcastMessage } from "@zcode/services";
+} from "@knowlens/shared";
+import type { BroadcastMessage } from "@knowlens/services";
 import { logger } from "./logger.js";
 
 /**

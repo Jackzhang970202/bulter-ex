@@ -1,4 +1,4 @@
-import type { ISourceServerManagementService } from "@zcode/services";
+import type { ISourceServerManagementService } from "@knowlens/services";
 import {
   buildAggregatedSourceStatusMap,
   type AggregatedSourceStatus,

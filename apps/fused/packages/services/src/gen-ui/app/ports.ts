@@ -1,11 +1,11 @@
-import type { Event } from "@zcode/rpc";
+import type { Event } from "@knowlens/rpc";
 import type {
   GenUiScope,
   GenUiStateChange,
   GenUiStateEntry,
   GenUiStateTarget,
   GenUiWidgetState,
-} from "@zcode/shared/gen-ui";
+} from "@knowlens/shared/gen-ui";
 export interface GenUiStateStorage {
   get(target: GenUiStateTarget): Promise<GenUiWidgetState | null>;
   set(target: GenUiStateTarget, state: GenUiWidgetState): Promise<void>;

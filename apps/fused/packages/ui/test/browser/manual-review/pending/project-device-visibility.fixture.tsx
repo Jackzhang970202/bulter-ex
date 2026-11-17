@@ -1,16 +1,16 @@
 import { useState } from "react";
 import { createRoot } from "react-dom/client";
-import { Emitter } from "@zcode/rpc";
-import type { IBroadcastService, VirtualProject } from "@zcode/services";
-import { createZCodeStore } from "@/store/index.js";
-import { StoreContext, useZCodeStore } from "@/store/StoreProvider.js";
+import { Emitter } from "@knowlens/rpc";
+import type { IBroadcastService, VirtualProject } from "@knowlens/services";
+import { createKnowLensStore } from "@/store/index.js";
+import { StoreContext, useKnowLensStore } from "@/store/StoreProvider.js";
 import { TabStoreProvider } from "@/store/TabStoreProvider.js";
 import { ProjectSidebarNode } from "@/project-sidebar/ProjectSidebarNode.js";
 import { ProjectComposerMenu } from "@/project-sidebar/ProjectComposerMenu.js";
 import type { ProjectNodeProps } from "@/project-sidebar/ProjectNodeContent.js";
 import { projectKey } from "@/project-sidebar/view.js";
 import { SourceServerManagementPanel } from "@/settings/SourceServerManagementPanel.js";
-import { ZCodeIntlProvider } from "@/i18n/IntlProvider.js";
+import { KnowLensIntlProvider } from "@/i18n/IntlProvider.js";
 import { TooltipProvider } from "@/components/ui/tooltip.js";
 import { ServiceProvider } from "@/hooks/useServices.js";
 import "@/styles.css";
@@ -33,7 +33,7 @@ const broadcast: IBroadcastService = {
   releaseClaim: async () => {},
   tryClaim: async () => false,
 };
-const store = createZCodeStore(broadcast);
+const store = createKnowLensStore(broadcast);
 document.documentElement.className = `${theme} theme-zai-${theme}`;
 const rows = (["online", "offline", "needs-upgrade"] as const).map((state, i) => {
   const project: VirtualProject = {
@@ -91,8 +91,8 @@ Object.assign(window, {
 });
 function Fixture() {
   const [expandedProjects, setExpandedProjects] = useState<string[]>([]);
-  const hidden = useZCodeStore((state) => state.hideProjectDeviceNames);
-  const setHidden = useZCodeStore((state) => state.setHideProjectDeviceNames);
+  const hidden = useKnowLensStore((state) => state.hideProjectDeviceNames);
+  const setHidden = useKnowLensStore((state) => state.setHideProjectDeviceNames);
   return (
     <main className="min-h-screen bg-background p-4 text-foreground">
       <section className="w-64 max-w-full bg-sidebar" aria-label="Projects">
@@ -143,13 +143,13 @@ function Fixture() {
 createRoot(document.getElementById("root")!).render(
   <StoreContext.Provider value={store}>
     <ServiceProvider services={{} as never}>
-      <ZCodeIntlProvider initialLocale={locale}>
+      <KnowLensIntlProvider initialLocale={locale}>
         <TooltipProvider>
           <TabStoreProvider>
             <Fixture />
           </TabStoreProvider>
         </TooltipProvider>
-      </ZCodeIntlProvider>
+      </KnowLensIntlProvider>
     </ServiceProvider>
   </StoreContext.Provider>,
 );

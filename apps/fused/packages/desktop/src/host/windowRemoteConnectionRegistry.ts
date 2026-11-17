@@ -8,7 +8,7 @@ import {
   type WorkspacePurpose,
   type WindowHostAttachmentScope,
   type WindowHostRemoteWorkspaceDescriptor,
-} from "@zcode/shared";
+} from "@knowlens/shared";
 
 export interface WindowRemoteAssetDirs {
   mockCdnDir?: string;

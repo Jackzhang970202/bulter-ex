@@ -4,9 +4,9 @@ import type {
   McpToolUiCsp,
   PluginSandboxHandle,
   PluginUiScopeRef,
-} from "@zcode/shared/mcp-apps";
-import { buildPluginSandboxScopeId } from "@zcode/shared/mcp-apps";
-import type { AttachmentRef, ConversationInputSource } from "@zcode/shared/zcode-protocol-v4";
+} from "@knowlens/shared/mcp-apps";
+import { buildPluginSandboxScopeId } from "@knowlens/shared/mcp-apps";
+import type { AttachmentRef, ConversationInputSource } from "@knowlens/shared/knowlens-protocol-v4";
 import type { ReactNode } from "react";
 import type { PluginUiImageBlock } from "./domain/pluginUiImageBlocks.js";
 

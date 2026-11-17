@@ -25,9 +25,9 @@ export async function createToolSearchCliFixture(
 ) {
   const responses = await loadToolSearchResponses(caseName);
   const repoRoot = resolve(process.cwd(), "../..");
-  const root = await mkdtemp(join(tmpdir(), "zcode-toolsearch-process-"));
+  const root = await mkdtemp(join(tmpdir(), "knowlens-toolsearch-process-"));
   const workspace = join(root, "workspace");
-  const configPath = join(root, ".zcode", "cli", "config.json");
+  const configPath = join(root, ".knowlens", "cli", "config.json");
   const personalPath = join(root, "provider.json");
   const requests: CliWireRequest[] = [];
   const active = new Set<ReturnType<typeof spawn>>();
@@ -59,7 +59,7 @@ export async function createToolSearchCliFixture(
   if (!address || typeof address === "string") throw new Error("CLI fixture failed to listen");
   const port = address.port;
   await mkdir(workspace, { recursive: true });
-  await mkdir(join(root, ".zcode", "cli"), { recursive: true });
+  await mkdir(join(root, ".knowlens", "cli"), { recursive: true });
   let config = {
     features: { memory: false, skill: false, mcp: false, subagent: false },
     permission: { mode: "yolo", allowedTools: [] as string[], disallowedTools: [] as string[] },
@@ -94,16 +94,16 @@ export async function createToolSearchCliFixture(
     USERPROFILE: root,
     TMPDIR: process.env.TMPDIR,
     NODE_ENV: "test",
-    ...(options.modelIo ? { ZCODE_RUNTIME_ENV: "development" } : {}),
-    ZCODE_DATA_BASE_DIR: root,
-    ZCODE_PERSONAL_PROVIDER_CONFIG_FILE: personalPath,
-    ZCODE_BUILTIN_PROVIDER_CONFIG_FILE: join(repoRoot, "config/provider/zcode-builtin.json"),
+    ...(options.modelIo ? { KNOWLENS_RUNTIME_ENV: "development" } : {}),
+    KNOWLENS_DATA_BASE_DIR: root,
+    KNOWLENS_PERSONAL_PROVIDER_CONFIG_FILE: personalPath,
+    KNOWLENS_BUILTIN_PROVIDER_CONFIG_FILE: join(repoRoot, "config/provider/knowlens-builtin.json"),
   };
   return {
     root,
     workspace,
     env,
-    cliPath: join(repoRoot, "apps/zcode-cli/packages/cli/dist/zcode.cjs"),
+    cliPath: join(repoRoot, "apps/knowlens-cli/packages/cli/dist/knowlens.cjs"),
     requests,
     select,
     reply,
@@ -119,7 +119,7 @@ export async function createToolSearchCliFixture(
       const child = spawn(
         process.execPath,
         [
-          join(repoRoot, "apps/zcode-cli/packages/cli/dist/zcode.cjs"),
+          join(repoRoot, "apps/knowlens-cli/packages/cli/dist/knowlens.cjs"),
           ...args,
           "--no-browser",
           "--output-format",

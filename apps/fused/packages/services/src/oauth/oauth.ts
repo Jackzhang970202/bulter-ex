@@ -8,9 +8,9 @@ import type {
   OAuthSessionState,
   OAuthStartResponse,
   UserInfo,
-} from "@zcode/shared";
-import { ServiceChannels } from "@zcode/shared";
-import type { Event } from "@zcode/rpc";
+} from "@knowlens/shared";
+import { ServiceChannels } from "@knowlens/shared";
+import type { Event } from "@knowlens/rpc";
 import { createServiceDescriptor } from "../descriptors.js";
 
 /**

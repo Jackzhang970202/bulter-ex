@@ -1,0 +1,49 @@
+{
+  "name": "@knowlens/bootstrap",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./v4-replay": {
+      "types": "./dist/knowlens-protocol-v4/replay.d.ts",
+      "import": "./dist/knowlens-protocol-v4/replay.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc",
+    "clean": "node ../../scripts/clean-dist.mjs",
+    "test": "vitest tests",
+    "test:fault-matrix": "KNOWLENS_FAULT_MATRIX=full vitest run tests/workflow-fault-matrix tests/fault-matrix-harness.test.ts tests/fake-provider-server.test.ts",
+    "coverage": "vitest run tests --coverage",
+    "typecheck": "tsc --noEmit",
+    "lint": "oxlint src",
+    "lint:fix": "oxlint --write src"
+  },
+  "dependencies": {
+    "@knowlens/adapters": "workspace:*",
+    "@knowlens/contracts": "workspace:*",
+    "@knowlens/core": "workspace:*",
+    "@knowlens/dynamic-workflow": "workspace:*",
+    "@knowlens/dynamic-workflow-runtime": "workspace:*",
+    "@knowlens/i18n": "workspace:*",
+    "@knowlens/provider": "workspace:*",
+    "@knowlens/provider-node": "workspace:*",
+    "@knowlens/session-control": "workspace:*",
+    "@knowlens/shared": "workspace:*",
+    "@knowlens/telemetry": "workspace:*",
+    "diff": "^9.0.0",
+    "zod": "4.6.5"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "@types/yazl": "^3.3.1",
+    "@knowlens/formal-proof": "workspace:*",
+    "yazl": "^3.3.1"
+  }
+}

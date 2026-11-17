@@ -227,6 +227,9 @@ function verdictBadge(v) {
 
 /* ── 启动 ── */
 async function boot() {
+  // Desktop menu opens a specific view via ?view=evolve / ?view=kb.
+  const requestedView = new URLSearchParams(location.search).get("view");
+  if (requestedView && VIEW_META[requestedView]) state.view = requestedView;
   const saved = localStorage.getItem("dkb-theme") || "light";
   document.documentElement.dataset.theme = saved;
   $("#btn-theme").onclick = () => {
