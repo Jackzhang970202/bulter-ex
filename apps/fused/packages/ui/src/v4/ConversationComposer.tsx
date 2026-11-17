@@ -621,8 +621,7 @@ function ConversationComposerImpl({
   error,
   onDismissError,
   onOpenModelSettings,
-  onOpenModelUpgrade,
-  modelConfigTarget = "local",
+    modelConfigTarget = "local",
   onOpenCodeViewer,
   listenAddToChatEvents = true,
   externalTextInsertRequest = null,
@@ -2936,8 +2935,7 @@ function ConversationComposerImpl({
             onRetry={onRetryError}
             onDismiss={onDismissError}
             onOpenModelSettings={onOpenModelSettings}
-            onOpenUpgrade={onOpenModelUpgrade}
-            modelConfigTarget={modelConfigTarget}
+                        modelConfigTarget={modelConfigTarget}
           />
         </div>
       ) : null}

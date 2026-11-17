@@ -1565,7 +1565,7 @@ const ruRU: Record<string, string> = {
 
   // App header
   "app.currentTheme": "Текущая: {theme}",
-  "app.login": "Подключиться",
+  "app.login": "Локальный режим",
   "app.logout": "Отключиться",
   "logout.confirm.title": "Отключиться и перезапустить KnowLens?",
   "logout.confirm.descriptionWithRunningSessions":
@@ -1578,7 +1578,7 @@ const ruRU: Record<string, string> = {
   "sidebar.profile.copyUserId": "Нажмите, чтобы скопировать ID пользователя",
   "sidebar.profile.userIdCopied": "ID пользователя скопирован",
   "sidebar.profile.userIdCopyFailed": "Не удалось скопировать. Повторите попытку",
-  "sidebar.profile.notLoggedIn": "Подключиться",
+  "sidebar.profile.notLoggedIn": "Локальный режим",
   "app.selectFile": "Выберите файл, чтобы начать",
   "app.workspace": "Рабочее пространство",
   "browser.title": "Браузер",

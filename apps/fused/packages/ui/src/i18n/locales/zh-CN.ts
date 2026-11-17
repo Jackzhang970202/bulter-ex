@@ -1705,7 +1705,7 @@ const zhCN: Record<string, string> = {
 
   // 应用头部
   "app.currentTheme": "当前: {theme}",
-  "app.login": "连接使用",
+  "app.login": "本地模式",
   "app.logout": "断开连接",
   "logout.confirm.title": "断开连接并重启 KnowLens？",
   "logout.confirm.descriptionWithRunningSessions":
@@ -1717,7 +1717,7 @@ const zhCN: Record<string, string> = {
   "sidebar.profile.copyUserId": "点击复制用户 ID",
   "sidebar.profile.userIdCopied": "用户 ID 已复制",
   "sidebar.profile.userIdCopyFailed": "复制失败，请重试",
-  "sidebar.profile.notLoggedIn": "连接使用",
+  "sidebar.profile.notLoggedIn": "本地模式",
   "app.selectFile": "选择文件以开始",
   "app.workspace": "工作区",
   "browser.title": "浏览器",
@@ -7347,7 +7347,7 @@ const zhCN: Record<string, string> = {
   "chat.error.collapseDetails": "收起详情",
   "chat.error.feedback": "反馈问题",
   "chat.error.feedbackOpened": "已打开反馈，并自动带上报错现场",
-  "chat.error.noAvailableModel": "当前没有可用模型。请开通编程套餐或配置自定义模型。",
+  "chat.error.noAvailableModel": "当前没有可用模型。请在设置中配置自定义模型。",
   "chat.error.remoteNoAvailableModel":
     "此远程设备尚无可用模型，请先在本机配置模型，保存后会自动同步到远程设备",
   "chat.error.sendFailed": "发送失败，请稍后重试。",

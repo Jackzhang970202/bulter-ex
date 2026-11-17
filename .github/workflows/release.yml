@@ -4,22 +4,57 @@ on:
   push:
     tags:
       - "v*"
+  workflow_dispatch:
 
 permissions:
   contents: write
 
 jobs:
-  release:
-    runs-on: ubuntu-latest
+  windows:
+    runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.33.2
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24.14.0"
+          cache: pnpm
+          cache-dependency-path: apps/fused/pnpm-lock.yaml
+
       - uses: actions/setup-python@v5
         with:
           python-version: "3.10"
-      - name: Build clean release archive
-        run: python scripts/build_release.py
+
+      - name: Install desktop dependencies
+        working-directory: apps/fused
+        run: pnpm install --frozen-lockfile
+
+      - name: Build desktop
+        working-directory: apps/fused
+        run: |
+          pnpm build:bootstrap
+          pnpm bundle:desktop -- --os win --arch x64
+
+      - name: Assemble installer and portable zip
+        run: python tools/package_release.py
+
+      - name: Upload artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: knowlens-windows
+          path: release/**/*
+
       - name: Publish GitHub Release
+        if: startsWith(github.ref, 'refs/tags/')
         uses: softprops/action-gh-release@v2
         with:
-          files: dist/knowlens-*.zip
+          files: |
+            release/**/KnowLens-Setup-*.exe
+            release/**/KnowLens-Portable-*.zip
+            release/**/sha256.txt
+            release/**/sbom.json
           generate_release_notes: true

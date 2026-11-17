@@ -9,9 +9,8 @@ __pycache__/
 .env
 .env.local
 
-# Runtime data and build artifacts (project-root directories only;
-# the leading slash keeps vendor/pageindex/flash/data in the repository)
-/data/
+# Runtime data and build artifacts
+/services/knowledge/data/
 /_archive/
 /dist/
 /build/
@@ -30,11 +29,9 @@ __pycache__/
 /.venv/
 /venv/
 /.tools/
+/.deepeval/
 # Local scratch (never commit)
 /.tmp/
 docs/
-catalog/
-catalog.json
-tests/
 specs/
 design/

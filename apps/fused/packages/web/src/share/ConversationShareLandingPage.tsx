@@ -87,11 +87,11 @@ interface Copy {
   unavailableTitle: string;
   unavailableDescription: string;
   retry: string;
-  continueInZCode: string;
+  continueInKnowLens: string;
   switchToDarkTheme: string;
   switchToLightTheme: string;
   continueHelp: string;
-  downloadZCode: string;
+  downloadKnowLens: string;
   retryOpen: string;
   /** 结果物计数；{count} 占位。中文无复数，英文分单复数。 */
   artifactCountOne: string;
@@ -103,7 +103,7 @@ const ZCODE_DOWNLOAD_URL = "https://zcode.z.ai";
 
 const COPY: Record<ConversationShareLandingLocale, Copy> = {
   "zh-CN": {
-    brand: "ZCode 会话分享",
+    brand: "KnowLens 会话分享",
     loading: "正在加载分享内容",
     loadingDescription: "请稍候，我们正在验证分享链接。",
     loginTitle: "登录后查看分享",
@@ -131,22 +131,22 @@ const COPY: Record<ConversationShareLandingLocale, Copy> = {
     networkDescription: "请检查网络后重试。",
     invalidTitle: "无法读取分享内容",
     invalidDescription: "分享服务返回了无法识别的数据，请提供错误详情。",
-    outdatedTitle: "需要更新 ZCode",
-    outdatedDescription: "这个分享由更新版本的 ZCode 创建，请升级后再查看。",
+    outdatedTitle: "需要更新 KnowLens",
+    outdatedDescription: "这个分享由更新版本的 KnowLens 创建，请升级后再查看。",
     unavailableTitle: "分享不可访问",
     unavailableDescription: "当前账号没有权限，或者分享内容已不存在。",
     retry: "重试",
-    continueInZCode: "去 ZCode 继续",
+    continueInKnowLens: "去 KnowLens 继续",
     switchToDarkTheme: "切换到深色主题",
     switchToLightTheme: "切换到浅色主题",
-    continueHelp: "如果没有自动打开 ZCode，请先下载客户端，或再次尝试打开。",
-    downloadZCode: "下载 ZCode",
+    continueHelp: "如果没有自动打开 KnowLens，请先下载客户端，或再次尝试打开。",
+    downloadKnowLens: "下载 KnowLens",
     artifactCountOne: "{count} 个结果物",
     artifactCountOther: "{count} 个结果物",
     retryOpen: "再次打开",
   },
   "en-US": {
-    brand: "ZCode Conversation Share",
+    brand: "KnowLens Conversation Share",
     loading: "Loading shared conversation",
     loadingDescription: "Please wait while we verify this share link.",
     loginTitle: "Sign in to view this share",
@@ -177,18 +177,18 @@ const COPY: Record<ConversationShareLandingLocale, Copy> = {
     invalidTitle: "Unable to read shared content",
     invalidDescription:
       "The sharing service returned unrecognized data. Provide the error details.",
-    outdatedTitle: "Update ZCode to continue",
+    outdatedTitle: "Update KnowLens to continue",
     outdatedDescription:
-      "This share was created by a newer version of ZCode. Please update to view it.",
+      "This share was created by a newer version of KnowLens. Please update to view it.",
     unavailableTitle: "Share unavailable",
     unavailableDescription:
       "This account is not allowed to view the share, or it no longer exists.",
     retry: "Try again",
-    continueInZCode: "Continue in ZCode",
+    continueInKnowLens: "Continue in KnowLens",
     switchToDarkTheme: "Switch to dark theme",
     switchToLightTheme: "Switch to light theme",
-    continueHelp: "If ZCode did not open, download the app or try opening it again.",
-    downloadZCode: "Download ZCode",
+    continueHelp: "If KnowLens did not open, download the app or try opening it again.",
+    downloadKnowLens: "Download KnowLens",
     artifactCountOne: "{count} artifact",
     artifactCountOther: "{count} artifacts",
     retryOpen: "Try again",
@@ -250,43 +250,21 @@ export function ShareBrandMark() {
   return (
     <>
       <span data-share-brand-icon="true" aria-hidden="true">
-        <svg viewBox="0 0 256 218" fill="currentColor" focusable="false">
-          <path d="M134.4 0.130152L116.48 25.6022C113.665 29.5699 109.054 32.0019 104.064 32.0019H6.3999V0C6.3999 0.130149 134.4 0.130152 134.4 0.130152Z" />
-          <path d="M256 0.130127L102.401 217.732H0L153.599 0.130127H256Z" />
-          <path d="M121.601 217.732L139.65 192.134C142.465 188.166 147.076 185.734 152.067 185.734H249.604V217.736H121.601V217.732Z" />
+        <svg viewBox="0 0 64 64" fill="currentColor" focusable="false">
+          <text
+            x="32"
+            y="48"
+            textAnchor="middle"
+            fontSize="52"
+            fontFamily="Songti SC, STSong, SimSun, Georgia, serif"
+          >
+            鉴
+          </text>
         </svg>
       </span>
-      <svg
-        data-share-brand-wordmark="true"
-        viewBox="0 0 81 18"
-        aria-hidden="true"
-        focusable="false"
-      >
-        <path
-          fillRule="evenodd"
-          clipRule="evenodd"
-          d="M40.1641 0C41.4598 3.7929e-05 42.6514 0.216541 43.7393 0.648438C44.8433 1.06444 45.8041 1.66424 46.6201 2.44824C47.436 3.23218 48.0677 4.16057 48.5156 5.23242C48.9635 6.30434 49.1875 7.48831 49.1875 8.78418C49.1875 10.0801 48.9636 11.2724 48.5156 12.3604C48.0836 13.4482 47.4595 14.3925 46.6436 15.1924C45.8436 15.9922 44.8919 16.6165 43.7881 17.0645C42.6842 17.4964 41.4759 17.7119 40.1641 17.7119C38.8361 17.7119 37.6196 17.4964 36.5156 17.0645C35.4117 16.6165 34.4517 15.9923 33.6357 15.1924C32.8358 14.3925 32.2117 13.4482 31.7637 12.3604C31.3317 11.2724 31.1162 10.0801 31.1162 8.78418C31.1162 7.48827 31.3402 6.30436 31.7881 5.23242C32.2521 4.16042 32.892 3.23224 33.708 2.44824C34.524 1.66425 35.4839 1.06443 36.5879 0.648438C37.6919 0.216437 38.8841 0 40.1641 0ZM40.1641 3.71973C39.2041 3.71973 38.3636 3.93616 37.6436 4.36816C36.9396 4.80016 36.3873 5.40004 35.9873 6.16797C35.6034 6.91994 35.4121 7.79224 35.4121 8.78418C35.4121 9.77597 35.6034 10.6559 35.9873 11.4238C36.3873 12.1758 36.9396 12.7682 37.6436 13.2002C38.3636 13.6322 39.2041 13.8477 40.1641 13.8477C41.1079 13.8476 41.9318 13.6321 42.6357 13.2002C43.3557 12.7682 43.908 12.1758 44.292 11.4238C44.6919 10.6559 44.8916 9.776 44.8916 8.78418C44.8916 7.79218 44.6994 6.91997 44.3154 6.16797C43.9314 5.40004 43.3875 4.80014 42.6836 4.36816C41.9797 3.93622 41.1399 3.71978 40.1641 3.71973Z"
-          fill="currentColor"
-        />
-        <path
-          d="M23.5039 0C24.7358 2.5413e-05 25.7518 0.15208 26.5518 0.456055C27.3517 0.760049 28.0878 1.17614 28.7598 1.7041V6.07227C28.3918 5.68827 27.9673 5.32819 27.4873 4.99219C27.0073 4.64022 26.4634 4.36777 25.8555 4.17578C25.2475 3.96782 24.5431 3.86426 23.7432 3.86426C22.8313 3.86432 21.9915 4.05649 21.2236 4.44043C20.4717 4.82443 19.8634 5.38417 19.3994 6.12012C18.9355 6.85608 18.7031 7.74426 18.7031 8.78418C18.7032 9.8081 18.9354 10.6963 19.3994 11.4482C19.8634 12.1842 20.4717 12.7439 21.2236 13.1279C21.9915 13.5119 22.8313 13.704 23.7432 13.7041C24.5432 13.7041 25.2475 13.5996 25.8555 13.3916C26.4633 13.1836 27.0074 12.9121 27.4873 12.5762C27.9673 12.2402 28.3918 11.8801 28.7598 11.4961V15.8643C28.0878 16.3922 27.3517 16.8083 26.5518 17.1123C25.7518 17.4163 24.7358 17.5683 23.5039 17.5684C22.1599 17.5684 20.9192 17.3603 19.7832 16.9443C18.6473 16.5283 17.6714 15.9275 16.8555 15.1436C16.0397 14.3597 15.4079 13.432 14.96 12.3604C14.512 11.2884 14.2881 10.0961 14.2881 8.78418C14.2881 7.47218 14.512 6.28001 14.96 5.20801C15.408 4.13606 16.0395 3.2078 16.8555 2.42383C17.6714 1.63992 18.6474 1.04002 19.7832 0.624023C20.9192 0.208024 22.1599 0 23.5039 0Z"
-          fill="currentColor"
-        />
-        <path
-          d="M6.38379 13.7041H13.4639V17.1836H0L7.82422 4.00781H1.15234V0.383789H14.3281L6.38379 13.7041Z"
-          fill="currentColor"
-        />
-        <path
-          fillRule="evenodd"
-          clipRule="evenodd"
-          d="M57.7871 0.383789C59.6269 0.38385 61.2186 0.728107 62.5625 1.41602C63.9065 2.10402 64.9466 3.07231 65.6826 4.32031C66.4185 5.56827 66.7871 7.05628 66.7871 8.78418C66.7871 10.4961 66.4186 11.9841 65.6826 13.248C64.9466 14.496 63.9065 15.4644 62.5625 16.1523C61.2187 16.8402 59.6268 17.1835 57.7871 17.1836H51.7871V0.383789H57.7871ZM55.9629 13.584H57.6426C58.2825 13.584 58.8983 13.5037 59.4902 13.3438C60.0982 13.1838 60.6262 12.9197 61.0742 12.5518C61.5382 12.1838 61.9067 11.6959 62.1787 11.0879C62.4507 10.464 62.5869 9.69604 62.5869 8.78418C62.5869 7.87218 62.4507 7.11191 62.1787 6.50391C61.9067 5.87993 61.5382 5.38362 61.0742 5.01562C60.6263 4.64781 60.098 4.38358 59.4902 4.22363C58.8984 4.06371 58.2824 3.98438 57.6426 3.98438H55.9629V13.584Z"
-          fill="currentColor"
-        />
-        <path
-          d="M80.5479 3.71973H73.2764V6.71973H80.0684V9.98438H73.2764V13.8477H80.5479V17.1836H69.3887V0.383789H80.5479V3.71973Z"
-          fill="currentColor"
-        />
-      </svg>
+      <span data-share-brand-wordmark="true" aria-hidden="true" className="text-ui-base font-semibold">
+        KnowLens
+      </span>
     </>
   );
 }
@@ -525,12 +503,12 @@ export function ConversationShareLandingPage({
                             : SHARE_CONTINUE_LINK_CLASS
                         }
                         href={importLink}
-                        aria-label={copy.continueInZCode}
-                        title={copy.continueInZCode}
+                        aria-label={copy.continueInKnowLens}
+                        title={copy.continueInKnowLens}
                         onClick={handleContinue}
                       >
                         <span className={headerView.continueCompact ? "sr-only" : "truncate"}>
-                          {copy.continueInZCode}
+                          {copy.continueInKnowLens}
                         </span>
                         <ArrowUpRightIcon
                           className={
@@ -555,7 +533,7 @@ export function ConversationShareLandingPage({
                     </span>
                     {importLink ? (
                       <span className={SHARE_CONTINUE_MEASURE_CLASS}>
-                        <span>{copy.continueInZCode}</span>
+                        <span>{copy.continueInKnowLens}</span>
                         <ArrowUpRightIcon
                           className="size-4 shrink-0 sm:size-5"
                           aria-hidden="true"
@@ -626,7 +604,7 @@ export function ConversationShareLandingPage({
                 {copy.retryOpen}
               </a>
               <a className="text-brand underline underline-offset-2" href={ZCODE_DOWNLOAD_URL}>
-                {copy.downloadZCode}
+                {copy.downloadKnowLens}
               </a>
             </div>
           </ShareContentInset>
@@ -652,7 +630,7 @@ export function ConversationShareLandingPage({
                 href={importLink}
                 onClick={handleContinue}
               >
-                <span className="truncate">{copy.continueInZCode}</span>
+                <span className="truncate">{copy.continueInKnowLens}</span>
                 <ArrowUpRightIcon className="size-4 shrink-0 sm:size-5" aria-hidden="true" />
               </a>
             </div>

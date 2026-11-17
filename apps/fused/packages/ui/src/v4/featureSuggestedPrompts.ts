@@ -564,5 +564,9 @@ export const featureSuggestedPrompts: FeatureRecommendedPrompt[] = [
 
 export function getRecommendedPromptPool(isOfficeMode: boolean): DraftSuggestedPromptItem[] {
   const mode = isOfficeMode ? "office" : "coding";
-  return featureSuggestedPrompts.filter((item) => item.mode === mode);
+  return featureSuggestedPrompts.filter(
+    (item) =>
+      item.mode === mode &&
+      !/闲时|idle-time|idle time/i.test(`${item.label.cn} ${item.label.en}`),
+  );
 }

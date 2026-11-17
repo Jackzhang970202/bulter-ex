@@ -30,3 +30,5 @@
 | 2026-11-17 | Welcome flow | `WelcomeScreen.tsx`: replaced OAuth/API-key provider form with a single local-first "enter workspace" step; provider setup happens in Settings |
 | 2026-11-17 | Theme | `styles.css` appended KnowLens parchment token overrides; `openWorkspacePageThemeHero.tsx` hero palette; default theme switched to light in renderer and store |
 | 2026-11-17 | Internal workspace | `zcodeAgentService.ts`: plugin management workspace no longer creates a `.zcode` segment |
+| 2026-11-17 | Visual identity | `RootStartupLoading.tsx`, `WindowsTopLeftLogo.tsx`, `DesktopTopOverlay.tsx`, `OccupationOnboardingVisual.tsx`, `mobile-ui/ZCodeAppLogo.tsx`, `ConversationDraftEmptyState.tsx`, share page and about window: all upstream Z artwork replaced with the KnowLens mark |
+| 2026-11-17 | Local-only UX | Removed hosted upgrade action, mobile remote-control trigger, off-peak suggestions; account label is now "Local mode" in all locales |

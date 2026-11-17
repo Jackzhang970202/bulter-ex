@@ -1533,7 +1533,7 @@ const koKR: Record<string, string> = {
   "settings.onboardingOpen": "온보딩 열기",
   // App header
   "app.currentTheme": "현재: {theme}",
-  "app.login": "연결",
+  "app.login": "로컬 모드",
   "app.logout": "연결 해제",
   "logout.confirm.title": "연결을 해제하고 KnowLens를 다시 시작하시겠습니까?",
   "logout.confirm.descriptionWithRunningSessions":
@@ -1546,7 +1546,7 @@ const koKR: Record<string, string> = {
   "sidebar.profile.copyUserId": "클릭하여 사용자 ID 복사",
   "sidebar.profile.userIdCopied": "사용자 ID가 복사되었습니다",
   "sidebar.profile.userIdCopyFailed": "복사하지 못했습니다. 다시 시도하세요",
-  "sidebar.profile.notLoggedIn": "연결",
+  "sidebar.profile.notLoggedIn": "로컬 모드",
   "app.selectFile": "시작하려면 파일을 선택하세요",
   "app.workspace": "워크스페이스",
   "browser.title": "브라우저",

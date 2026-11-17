@@ -5,8 +5,11 @@ on:
   pull_request:
 
 jobs:
-  test:
+  python-service:
     runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: services/knowledge
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -20,10 +23,16 @@ jobs:
         run: python -m compileall -q knowlens scripts tests
       - name: Unit tests
         run: python -m unittest discover -s tests -v
+
+  legacy-web-syntax:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: "20"
-      - name: Check frontend syntax
-        run: node --check web/app.js
-          node --check web/platform.js
-          node --check web/i18n.js
+      - name: Check legacy web syntax
+        run: |
+          node --check services/knowledge/web/app.js
+          node --check services/knowledge/web/platform.js
+          node --check services/knowledge/web/i18n.js

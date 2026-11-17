@@ -6,6 +6,7 @@ import {
 } from "@/hooks/useClientScenesResource.js";
 import { logger } from "@/logger.js";
 import {
+  DRAFT_SUGGESTED_PROMPT_NAVIGATE_AUTOMATIONS_OFFPEAK,
   mapClientScenesToDraftSuggestedPromptItems,
   type DraftSuggestedPromptItem,
 } from "@/v4/draftSuggestedPromptItems.js";
@@ -40,8 +41,25 @@ export function useDraftSuggestedPromptItems({
     });
   }, [clientScenes.error, workspaceKey]);
 
-  return useMemo(
-    () => mapClientScenesToDraftSuggestedPromptItems(clientScenes.scenes),
-    [clientScenes.scenes],
-  );
+  return useMemo(() => {
+    const items = mapClientScenesToDraftSuggestedPromptItems(clientScenes.scenes);
+    // KnowLens does not ship the hosted off-peak queue; hide any scene entry
+    // that navigates to it or mentions it, so the draft page has no dead path.
+    return items.filter((item) => {
+      if (
+        item.actions?.includes(DRAFT_SUGGESTED_PROMPT_NAVIGATE_AUTOMATIONS_OFFPEAK)
+      ) {
+        return false;
+      }
+      const text = [
+        item.label.cn,
+        item.label.en,
+        item.prompt.cn,
+        item.prompt.en,
+      ]
+        .filter(Boolean)
+        .join(" ");
+      return !/闲时|off-peak|off peak/i.test(text);
+    });
+  }, [clientScenes.scenes]);
 }

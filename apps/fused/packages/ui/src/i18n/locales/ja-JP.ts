@@ -1588,7 +1588,7 @@ const jaJP: Record<string, string> = {
 
   // App header
   "app.currentTheme": "現在: {theme}",
-  "app.login": "接続",
+  "app.login": "ローカルモード",
   "app.logout": "接続を解除",
   "logout.confirm.title": "接続を解除して KnowLens を再起動しますか？",
   "logout.confirm.descriptionWithRunningSessions":
@@ -1601,7 +1601,7 @@ const jaJP: Record<string, string> = {
   "sidebar.profile.copyUserId": "クリックしてユーザー ID をコピー",
   "sidebar.profile.userIdCopied": "ユーザー ID をコピーしました",
   "sidebar.profile.userIdCopyFailed": "コピーできませんでした。もう一度お試しください",
-  "sidebar.profile.notLoggedIn": "接続",
+  "sidebar.profile.notLoggedIn": "ローカルモード",
   "app.selectFile": "ファイルを選択して開始",
   "app.workspace": "ワークスペース",
   "browser.title": "ブラウザ",
