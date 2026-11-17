@@ -29,6 +29,7 @@ __pycache__/
 /.claude/
 /.venv/
 /venv/
+/.tools/
 # Local scratch (never commit)
 /.tmp/
 docs/
