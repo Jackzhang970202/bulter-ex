@@ -232,6 +232,30 @@ export function WindowsCaptionMenuButton({
 
         <DropdownMenuSeparator />
 
+        <DropdownMenuItem
+          onSelect={() =>
+            handleExecuteDesktopCommand(DesktopCommandIds.OpenExperienceCenter)
+          }
+        >
+          {intl.formatMessage({ id: "workspaceHeader.knowlens.experience" })}
+        </DropdownMenuItem>
+        <DropdownMenuItem
+          onSelect={() =>
+            handleExecuteDesktopCommand(DesktopCommandIds.OpenKnowledgeBase)
+          }
+        >
+          {intl.formatMessage({ id: "workspaceHeader.knowlens.knowledge" })}
+        </DropdownMenuItem>
+        <DropdownMenuItem
+          onSelect={() =>
+            handleExecuteDesktopCommand(DesktopCommandIds.OpenSkillsMarket)
+          }
+        >
+          {intl.formatMessage({ id: "workspaceHeader.knowlens.skills" })}
+        </DropdownMenuItem>
+
+        <DropdownMenuSeparator />
+
         {/* <DropdownMenuItem onSelect={onToggleTerminal}>
           {intl.formatMessage({ id: "terminal.toggle" })}
           <DropdownMenuShortcut>{formatCommandShortcutLabel("J")}</DropdownMenuShortcut>

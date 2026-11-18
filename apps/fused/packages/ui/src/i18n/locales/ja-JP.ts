@@ -2426,6 +2426,9 @@ const jaJP: Record<string, string> = {
   "workspaceHeader.help.productRequestDraft": "提案したいこと: ",
   "workspaceHeader.help.community": "ユーザーコミュニティ",
   "workspaceHeader.help.docs": "製品ドキュメント",
+  "workspaceHeader.knowlens.experience": "経験センター",
+  "workspaceHeader.knowlens.knowledge": "ナレッジベース",
+  "workspaceHeader.knowlens.skills": "スキル市場",
   "workspaceHeader.help.copyDeviceMid": "デバイス MID をコピー",
   "workspaceHeader.help.deviceMidCopied": "デバイス MID をコピーしました",
   "workspaceHeader.help.deviceMidCopyFailed":

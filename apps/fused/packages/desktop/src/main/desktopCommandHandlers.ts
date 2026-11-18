@@ -38,6 +38,7 @@ import {
 } from "./desktopZoom.js";
 import { exportLogs } from "./exportLogs.js";
 import { openResourceManager } from "./resourceManagerWindow.js";
+import { openKnowLensPageWindow } from "./knowlensPageWindow.js";
 
 export const HELP_TOGGLE_DEV_TOOLS_MENU_ID = "help.toggle-dev-tools";
 export const HELP_TOGGLE_KNOWLENS_STDIO_TAP_MENU_ID = "help.toggle-knowlens-stdio-tap";
@@ -626,6 +627,15 @@ export async function executeDesktopCommand(options: {
       return;
     case DesktopCommandIds.OpenResourceManager:
       openResourceManager();
+      return;
+    case DesktopCommandIds.OpenExperienceCenter:
+      openKnowLensPageWindow("experience");
+      return;
+    case DesktopCommandIds.OpenKnowledgeBase:
+      openKnowLensPageWindow("knowledge");
+      return;
+    case DesktopCommandIds.OpenSkillsMarket:
+      openKnowLensPageWindow("skills");
       return;
     case DesktopCommandIds.ToggleKnowLensStdioTapDevProxy:
       toggleKnowLensStdioTapDevProxy({

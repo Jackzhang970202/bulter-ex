@@ -2692,6 +2692,9 @@ const enUS: Record<string, string> = {
   "workspaceHeader.help.productRequestDraft": "I would like to suggest: ",
   "workspaceHeader.help.community": "User community",
   "workspaceHeader.help.docs": "Product docs",
+  "workspaceHeader.knowlens.experience": "Experience Center",
+  "workspaceHeader.knowlens.knowledge": "Knowledge Base",
+  "workspaceHeader.knowlens.skills": "Skills",
   "workspaceHeader.help.copyDeviceMid": "Copy device MID",
   "workspaceHeader.help.deviceMidCopied": "Device MID copied",
   "workspaceHeader.help.deviceMidCopyFailed":

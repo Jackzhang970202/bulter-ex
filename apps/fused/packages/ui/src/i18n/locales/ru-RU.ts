@@ -2397,6 +2397,9 @@ const ruRU: Record<string, string> = {
   "workspaceHeader.help.productRequestDraft": "Хочу предложить: ",
   "workspaceHeader.help.community": "Сообщество пользователей",
   "workspaceHeader.help.docs": "Документация",
+  "workspaceHeader.knowlens.experience": "Центр опыта",
+  "workspaceHeader.knowlens.knowledge": "База знаний",
+  "workspaceHeader.knowlens.skills": "Рынок навыков",
   "workspaceHeader.help.copyDeviceMid": "Копировать MID устройства",
   "workspaceHeader.help.deviceMidCopied": "MID устройства скопирован",
   "workspaceHeader.help.deviceMidCopyFailed":

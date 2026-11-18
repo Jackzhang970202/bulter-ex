@@ -110,6 +110,31 @@ export function WorkspaceHelpMenuButton({
         align="end"
         className="min-w-0 w-max [&_[data-slot=dropdown-menu-item]]:pr-6"
       >
+        <DropdownMenuItem
+          onSelect={() =>
+            void platform.executeDesktopCommand(DesktopCommandIds.OpenExperienceCenter)
+          }
+        >
+          <LightbulbIcon className="size-4" />
+          {intl.formatMessage({ id: "workspaceHeader.knowlens.experience" })}
+        </DropdownMenuItem>
+        <DropdownMenuItem
+          onSelect={() =>
+            void platform.executeDesktopCommand(DesktopCommandIds.OpenKnowledgeBase)
+          }
+        >
+          <BookOpenIcon className="size-4" />
+          {intl.formatMessage({ id: "workspaceHeader.knowlens.knowledge" })}
+        </DropdownMenuItem>
+        <DropdownMenuItem
+          onSelect={() =>
+            void platform.executeDesktopCommand(DesktopCommandIds.OpenSkillsMarket)
+          }
+        >
+          <DownloadIcon className="size-4" />
+          {intl.formatMessage({ id: "workspaceHeader.knowlens.skills" })}
+        </DropdownMenuItem>
+        <DropdownMenuSeparator />
         <DropdownMenuItem onSelect={helpMenuActions.openProductDocs}>
           <BookOpenIcon className="size-4" />
           {intl.formatMessage({ id: "workspaceHeader.help.docs" })}

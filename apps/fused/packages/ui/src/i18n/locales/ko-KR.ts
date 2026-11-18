@@ -2359,6 +2359,9 @@ const koKR: Record<string, string> = {
   "workspaceHeader.help.productRequestDraft": "다음을 제안하고 싶습니다: ",
   "workspaceHeader.help.community": "사용자 커뮤니티",
   "workspaceHeader.help.docs": "제품 문서",
+  "workspaceHeader.knowlens.experience": "경험 센터",
+  "workspaceHeader.knowlens.knowledge": "지식 베이스",
+  "workspaceHeader.knowlens.skills": "스킬 마켓",
   "workspaceHeader.help.copyDeviceMid": "기기 MID 복사",
   "workspaceHeader.help.deviceMidCopied": "기기 MID가 복사되었습니다",
   "workspaceHeader.help.deviceMidCopyFailed":
