@@ -105,10 +105,11 @@ import { markMainLaunchAppReady } from "./desktopLaunchMarks.js";
 import { createCuaPipFocusRouter, resolveCuaPipWindowKey } from "./cuaPipFocusRouter.js";
 import { createDesktopTelemetryFetch } from "./desktopTelemetryFetch.js";
 import {
-  ensureExperienceHook,
+  ensureKnowLensMcpConfig,
   startKnowLensService,
   stopKnowLensService,
 } from "./knowlensService.js";
+import { openKnowLensPageWindow, registerKnowLensPageIpc } from "./knowlensPageWindow.js";
 import {
   acknowledgePostUpdateReleaseNotes,
   getAutoUpdaterState,
@@ -2252,7 +2253,15 @@ app.on("second-instance", (_event, argv, _workingDirectory, additionalData) => {
 
 app.whenReady().then(async () => {
   markMainLaunchAppReady();
-  void startKnowLensService().then(() => ensureExperienceHook());
+  ensureKnowLensMcpConfig();
+  registerKnowLensPageIpc();
+  void startKnowLensService();
+  // Diagnostic entry used by packaging smoke tests; harmless in normal use.
+  const pageArg = process.argv.find((arg) => arg.startsWith("--knowlens-page="));
+  const pageView = pageArg?.split("=")[1];
+  if (pageView === "experience" || pageView === "knowledge" || pageView === "skills") {
+    openKnowLensPageWindow(pageView);
+  }
   installRequestSecurityDiagnostics(session.defaultSession.webRequest, logger);
   installLocalMediaPreviewProtocol(session.defaultSession.protocol, {
     isPathAuthorized: localMediaPreviewPathRegistry.isAuthorized,

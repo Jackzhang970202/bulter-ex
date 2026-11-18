@@ -12,7 +12,7 @@ import {
 } from "@knowlens/shared";
 import { readKnowLensStdioTapDevState } from "@knowlens/services/node";
 import { CHECK_FOR_UPDATE_MENU_ID, setAutoUpdaterMenuLocale } from "./autoUpdater.js";
-import { openKnowLensPage } from "./knowlensService.js";
+import { openKnowLensPageWindow } from "./knowlensPageWindow.js";
 import {
   DESKTOP_ZOOM_MAX_LEVEL,
   DESKTOP_ZOOM_MIN_LEVEL,
@@ -282,15 +282,15 @@ function buildApplicationMenuTemplate(options: {
         },
         {
           label: options.currentApplicationLocale === "zh-CN" ? "经验中心" : "Experience Center",
-          click: () => openKnowLensPage("/static/experience.html", "KnowLens 经验中心"),
+          click: () => openKnowLensPageWindow("experience"),
         },
         {
           label: options.currentApplicationLocale === "zh-CN" ? "知识库" : "Knowledge Base",
-          click: () => openKnowLensPage("/?view=kb", "KnowLens 知识库"),
+          click: () => openKnowLensPageWindow("knowledge"),
         },
         {
           label: options.currentApplicationLocale === "zh-CN" ? "技能市场" : "Skills",
-          click: () => openKnowLensPage("/static/skills.html", "KnowLens 技能市场"),
+          click: () => openKnowLensPageWindow("skills"),
         },
         { type: "separator" as const },
         ...(isLocalDevelopmentRuntime && stdioTapState.visible

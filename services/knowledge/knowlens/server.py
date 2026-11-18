@@ -21,10 +21,12 @@ from fastapi.staticfiles import StaticFiles
 from . import (config, db, evolution, ingest, kb, llm, privacy, qa)
 from .experience_api import router as experience_router
 from .skills_api import router as skills_router
+from .mcp_api import router as mcp_router
 
 app = FastAPI(title="dept-kb-agent")
 app.include_router(experience_router)
 app.include_router(skills_router)
+app.include_router(mcp_router)
 
 WEB = os.path.join(config.ROOT, "web")
 
@@ -75,7 +77,7 @@ PUBLIC_API = ("/api/auth/status", "/api/auth/setup", "/api/auth/login",
               # Local desktop integrations: the service only listens on
               # 127.0.0.1 and these endpoints back the desktop menu pages and
               # the agent's experience hook.
-              "/api/experience", "/api/knowlens-skills")
+              "/api/experience", "/api/knowlens-skills", "/api/mcp/")
 
 
 def _public_api(path):

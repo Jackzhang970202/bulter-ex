@@ -887,16 +887,7 @@ export default {
       from: resolve(workspaceRoot, "build/knowledge-service/knowlens-service"),
       to: "knowledge",
     },
-    {
-      // UserPromptSubmit hook that injects reviewed experience rules.
-      from: "resources/knowlens-experience-hook.mjs",
-      to: "knowlens-experience-hook.mjs",
-    },
-    {
-      from: "resources/knowlens-experience-hook.cmd",
-      to: "knowlens-experience-hook.cmd",
-    },
-    ...(targetPlatform.os === "win32"
+        ...(targetPlatform.os === "win32"
       ? [
           {
             // Windows 托盘图标：Tray 在打包态只能稳定读取 resources 下的独立资源。

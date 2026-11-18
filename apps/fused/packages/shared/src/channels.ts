@@ -229,6 +229,8 @@ export type ServiceChannelName = (typeof ServiceChannels)[keyof typeof ServiceCh
 
 /** Electron IPC 频道名。仅在 preload ↔ main 之间使用。 */
 export const PlatformChannels = {
+  /** KnowLens 业务页（经验中心/知识库/技能）→ main：代理本地 Python 服务请求 */
+  KnowLensPageRequest: "knowlens:page-request",
   /** renderer → main：释放插件 UI 沙箱（关闭 ports、撤 protocol handler、清 partition） */
   PluginSandboxDispose: "knowlens:plugin-sandbox-dispose",
   PluginSandboxCopyImage: "knowlens:plugin-sandbox-copy-image",

@@ -10,6 +10,11 @@ if hasattr(asyncio, "WindowsSelectorEventLoopPolicy"):
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)),
                                 "vendor"))
 
+if __name__ == "__main__" and len(sys.argv) > 1 and sys.argv[1] == "mcp-stdio":
+    from knowlens.mcp_server import main as mcp_main  # noqa: E402
+
+    sys.exit(mcp_main())
+
 from knowlens.server import run  # noqa: E402
 
 if __name__ == "__main__":

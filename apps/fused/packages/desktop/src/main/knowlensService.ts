@@ -1,6 +1,7 @@
 import { BrowserWindow, app } from "electron";
 import { type ChildProcess, spawn } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 
 /**
@@ -70,17 +71,26 @@ async function waitReady(url: string, timeoutMs = 20000): Promise<boolean> {
   return false;
 }
 
-export function ensureExperienceHook(): void {
+/**
+ * Register the local Python MCP server in the CLI user config.
+ *
+ * Important: the CLI reads ``~/.knowlens/cli/config.json`` (home dir), not the
+ * Electron LOCALAPPDATA data root. Writing to the wrong path was the reason the
+ * previous hook never reached the agent.
+ */
+export function ensureKnowLensMcpConfig(): void {
   try {
-    const root =
-      process.env.LOCALAPPDATA?.trim() || join(process.env.USERPROFILE || "", "AppData", "Local");
+    const root = resolveServiceRoot();
     if (!root) return;
-    const configDir = join(root, "KnowLens", "cli");
+    const { command, args, cwd } = resolveCommand(root);
+    const mcpArgs = app.isPackaged ? ["mcp-stdio"] : [...args, "mcp-stdio"];
+    const dataRoot = join(
+      process.env.LOCALAPPDATA?.trim() || join(process.env.USERPROFILE || "", "AppData", "Local"),
+      "KnowLens",
+      "knowledge",
+    );
+    const configDir = join(homedir(), ".knowlens", "cli");
     const configPath = join(configDir, "config.json");
-    const script = app.isPackaged
-      ? join(process.resourcesPath, "knowlens-experience-hook.mjs")
-      : join(app.getAppPath(), "resources", "knowlens-experience-hook.mjs");
-    if (!existsSync(script)) return;
 
     let config: Record<string, unknown> = {};
     if (existsSync(configPath)) {
@@ -90,34 +100,42 @@ export function ensureExperienceHook(): void {
         config = {};
       }
     }
-    const hooks = (config.hooks as Record<string, unknown> | undefined) ?? {};
-    const events = (hooks.events as Record<string, unknown> | undefined) ?? {};
-    const list = Array.isArray(events.UserPromptSubmit)
-      ? (events.UserPromptSubmit as Array<Record<string, unknown>>)
+    const mcp = (config.mcp as Record<string, unknown> | undefined) ?? {};
+    const servers = (mcp.servers as Record<string, unknown> | undefined) ?? {};
+    servers.knowlens = {
+      type: "stdio",
+      command,
+      args: mcpArgs,
+      cwd,
+      env: { KNOWLENS_HOME: dataRoot, KNOWLENS_DESKTOP: "1" },
+      timeoutMs: 30000,
+      enabled: true,
+      alwaysLoad: true,
+      isolation: "workspace",
+    };
+    mcp.servers = servers;
+    config.mcp = mcp;
+
+    const permission = (config.permission as Record<string, unknown> | undefined) ?? {};
+    const allowed = Array.isArray(permission.allowedTools)
+      ? (permission.allowedTools as string[])
       : [];
-    const command = app.isPackaged
-      ? `"${join(process.resourcesPath, "knowlens-experience-hook.cmd")}"`
-      : `node "${script}"`;
-    const exists = list.some((entry) =>
-      Array.isArray(entry.hooks)
-        ? (entry.hooks as Array<Record<string, unknown>>).some((hook) =>
-            String(hook.command || "").includes("knowlens-experience-hook"),
-          )
-        : false,
-    );
-    if (!exists) {
-      list.push({
-        hooks: [{ type: "command", command, timeoutMs: 4000, onError: "allow" }],
-      });
+    for (const tool of [
+      "mcp__knowlens__experience_search",
+      "mcp__knowlens__experience_rules",
+      "mcp__knowlens__knowledge_search",
+      "mcp__knowlens__knowledge_read",
+      "mcp__knowlens__skill_search",
+    ]) {
+      if (!allowed.includes(tool)) allowed.push(tool);
     }
-    events.UserPromptSubmit = list;
-    hooks.enabled = true;
-    hooks.events = events;
-    config.hooks = hooks;
+    permission.allowedTools = allowed;
+    config.permission = permission;
+
     mkdirSync(configDir, { recursive: true });
     writeFileSync(configPath, JSON.stringify(config, null, 2), "utf8");
   } catch (error) {
-    console.warn("[knowlens-service] failed to install experience hook", error);
+    console.warn("[knowlens-service] failed to write MCP config", error);
   }
 }
 
