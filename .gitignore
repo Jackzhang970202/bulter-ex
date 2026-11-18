@@ -25,6 +25,11 @@ __pycache__/
 # Tests and temporary directories
 /_probe/
 
+# Dependencies (always local, never commit)
+node_modules/
+**/node_modules/
+.pnpm-store/
+
 # Local tooling
 /.claude/
 /.venv/
