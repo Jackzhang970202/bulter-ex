@@ -45,6 +45,7 @@ import {
   parseAsarListWithPackState,
 } from "./scripts/desktop-native-package-policy.mjs";
 import { replaceAppAsarFromStaging } from "./scripts/app-asar-repack.mjs";
+import { repairAsarPackageJson } from "./scripts/asar-package-json-repair.mjs";
 import {
   patchNsisInstallSectionFile,
   patchNsisInstallUtilFile,
@@ -760,6 +761,16 @@ export default {
     await runTimedAsync("afterPack:stripPackagedSourcemapReferences", () =>
       stripPackagedSourcemapReferences(context),
     );
+    // 上游 asar 重打包在个别文件长度变化时会把顶层 package.json 的 offset 写偏，
+    // Electron 会在主进程 JS 执行前直接退出。这里做一次机械校验并原地修正。
+    runTimedSync("afterPack:repairAsarPackageJson", () => {
+      const result = repairAsarPackageJson(resolveAppAsarPath(context));
+      if (result.repaired) {
+        console.log(
+          `[afterPack] repaired app.asar package.json offset ${result.previousOffset} -> ${result.offset}`,
+        );
+      }
+    });
     runTimedSync("afterPack:assertPackagedNativeResourcePolicy", () =>
       assertPackagedNativeResourcePolicy(context),
     );

@@ -3,6 +3,7 @@ import {
   buildHelpAppConfigUrl,
   buildKnowLensSourceHeadersFromContext,
   createHelpAppConfigReader,
+  isOfflineKnowLensEndpoint,
   resolveOptionalKnowLensAuthorization,
   type KnowLensJwtTokenResolver,
   KNOWLENS_ENV,
@@ -21,6 +22,10 @@ export function createDesktopHelpConfigReader(options: {
   });
   return async () => {
     const endpointOrigin = await options.resolveEndpointOrigin();
+    // 本地版帮助菜单使用内置文档/反馈地址；不对占位域名发请求，也不携带 device_mid。
+    if (isOfflineKnowLensEndpoint(endpointOrigin)) {
+      return {};
+    }
     const authorization = await resolveOptionalKnowLensAuthorization(options.resolveKnowLensJwtToken);
     return read(
       buildHelpAppConfigUrl(

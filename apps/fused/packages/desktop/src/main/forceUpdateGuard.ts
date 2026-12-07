@@ -3,6 +3,7 @@ import {
   KNOWLENS_VERSION,
   buildKnowLensEndpointUrls,
   getForceUpdateMinimalVersionFromConfig,
+  isOfflineKnowLensEndpoint,
   resolveForceUpdateRequirement,
   resolveOptionalKnowLensAuthorization,
   type ForceUpdateRequirement,
@@ -230,6 +231,10 @@ export function formatForceUpdateDialogText(
 export async function maybeBlockStartupForForceUpdate(
   options: ForceUpdateGuardOptions,
 ): Promise<ForceUpdateGuardResult> {
+  // 本地版没有远端发布后端：默认占位域名直接跳过，不发起启动期网络请求。
+  if (isOfflineKnowLensEndpoint(options.endpointOrigin)) {
+    return { blocked: false };
+  }
   const requirement = await resolveDesktopForceUpdateRequirement({
     ...options,
     endpointOrigin: options.endpointOrigin,

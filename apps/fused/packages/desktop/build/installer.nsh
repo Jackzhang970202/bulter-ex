@@ -3,6 +3,7 @@
 ; The cleanup-log reset helper is only referenced by the updater install
 ; section; the one-pass installer legitimately leaves it unused.
 !pragma warning disable 6010
+!pragma warning disable 6001
 
 !ifndef KNOWLENS_INSTALLER_DEFAULT_LOG_PATH
   !define KNOWLENS_INSTALLER_DEFAULT_LOG_PATH "$TEMP\KnowLens-installer.log"

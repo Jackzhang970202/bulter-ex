@@ -3,7 +3,7 @@
    （由 idle plan per-turn provider 在 agent 进程内直连，D33）。
    无内建重试：排队/退避语义在调用方（offPeakTaskService 轮询 / 适配层 D24）。 */
 import { z } from "zod";
-import type { OffPeakTakeNumberAvailability } from "@knowlens/shared";
+import { isOfflineKnowLensEndpoint, type OffPeakTakeNumberAvailability } from "@knowlens/shared";
 import type { ServiceLogger } from "../logger/serviceLogger.js";
 import {
   withRequestIdHeader,
@@ -154,6 +154,10 @@ export function createOffPeakServerClient(deps: OffPeakServerClientDeps): OffPea
     const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
     try {
       const origin = await deps.resolveOrigin();
+      // 本地版默认没有闲时任务后端；占位域名在发请求前直接失败，避免携带票据/设备头出网。
+      if (isOfflineKnowLensEndpoint(origin)) {
+        throw new Error("LOCAL_ONLY_ENDPOINT_BLOCKED: off-peak 服务未配置");
+      }
       // 该 client 直接使用 fetch，过去绕过 NodeApiClient 的来源头与 request id 注入；
       // test 服务端只能看到 user_agent=node，且客户端日志无法关联 2007/裸 429 的服务端请求。
       // 这里只补标准非敏感来源头和链路 id，JWT/API Key 仍禁止进入日志。

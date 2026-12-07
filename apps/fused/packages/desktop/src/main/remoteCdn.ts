@@ -3,8 +3,9 @@ import { KNOWLENS_VERSION, type KnowLensEnv } from "@knowlens/shared";
 declare const __KNOWLENS_REMOTE_CDN_RELEASE_ROOTS__: readonly string[] | undefined;
 
 const REMOTE_CDN_RELEASE_ROOTS = {
-  domestic: "https://cdn.codegeex.cn/knowlens/electron/releases",
-  // 开发构建未注入 CDN_DOMAIN 时也须使用当前发布域名，避免仍请求旧域名。
+  // 本地版没有自己的远端运行时 CDN。保留占位域名，避免继承上游的
+  // cdn.codegeex.cn 真实域名：即使未来启用远程工作区，也不会向第三方 CDN 发请求。
+  domestic: "https://cdn-knowlens.local/knowlens/electron/releases",
   overseas: "https://cdn-knowlens.local/knowlens/electron/releases",
 } as const;
 const TEST_REMOTE_CDN_RELEASE_ROOT = "http://intranet.example.invalid:12345/ssh-remote-assets";

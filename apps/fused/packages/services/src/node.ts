@@ -3148,7 +3148,11 @@ export function createLocalServices(options: {
             void originResolver.close().catch(() => undefined);
           },
         });
-        offPeakTaskService.startSync();
+        // 本地版默认不启动闲时任务的服务端轮询：它会周期性把票据/设备头发往
+        // knowlens 远端。需要该能力的部署显式设置 KNOWLENS_OFF_PEAK_SYNC=1。
+        if (process.env.KNOWLENS_OFF_PEAK_SYNC === "1") {
+          offPeakTaskService.startSync();
+        }
         // 回写前向引用，供 knowlensAgentService 的 offPeak/create、offPeak/list 协议 handler 调用。
         offPeakTaskServiceForAgent = offPeakTaskService;
         return offPeakTaskService;

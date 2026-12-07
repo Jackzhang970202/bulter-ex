@@ -1,6 +1,7 @@
 import {
   buildKnowLensEndpointUrls,
   buildKnowLensSourceHeadersFromContext,
+  isOfflineKnowLensEndpoint,
   resolveOptionalKnowLensAuthorization,
   type KnowLensJwtTokenResolver,
   KNOWLENS_ENV,
@@ -93,6 +94,10 @@ export function createElectronDesktopContextPromptConfigFetcher(options: {
   return async (signal) => {
     const { net } = await import("electron");
     const endpointOrigin = await options.resolveEndpointOrigin();
+    // 本地版默认没有远端灰度后端；直接返回“未下发配置”，既不发请求也不携带 device_mid。
+    if (isOfflineKnowLensEndpoint(endpointOrigin)) {
+      return { code: 0, data: { configs: {} } };
+    }
     const authorization = await resolveOptionalKnowLensAuthorization(options.resolveKnowLensJwtToken);
     signal.throwIfAborted();
     const url = new URL(`${buildKnowLensEndpointUrls(endpointOrigin).origin}/api/v1/client/configs`);

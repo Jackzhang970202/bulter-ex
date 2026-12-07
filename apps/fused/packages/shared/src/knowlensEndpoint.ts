@@ -14,6 +14,32 @@ export const TEST_ZAI_OAUTH_CLIENT_ID = "client_P8X5CMWmlaRO9gyO-KSqtg";
 export const DEFAULT_WEB_REMOTE_CONTROL_RELAY_WS_URL = "wss://knowlens.local/api/v1/remote/ws2";
 export const WEB_REMOTE_CONTROL_V4_MIN_APP_VERSION = "3.4.0";
 
+/**
+ * KnowLens 本地版的安全边界：默认占位域名与保留域名永远不应产生真实网络请求。
+ *
+ * 上游代码把大量“可选云端能力”（营销投放、套餐账单、客户端灰度、强制升级、
+ * 帮助配置）默认指向 `knowlens.local`。该域名不是 KnowLens 的真实后端，DNS 解析
+ * 必然失败；但失败前仍会发起 DNS/UDP 请求，并可能被局域网 mDNS/LLMNR 响应劫持。
+ * 本地版在请求出口统一拦截，确保这些能力即使被 UI 调用也不会把设备标识、版本号、
+ * 语言或账号凭据发到任何地方。
+ */
+export function isOfflineKnowLensEndpoint(value: string | URL | null | undefined): boolean {
+  if (value === null || value === undefined) return true;
+  try {
+    const url = new URL(value.toString());
+    const host = url.hostname.toLowerCase();
+    return (
+      host === "knowlens.local" ||
+      host.endsWith(".knowlens.local") ||
+      host === "cdn-knowlens.local" ||
+      host.endsWith(".cdn-knowlens.local") ||
+      host.endsWith(".invalid")
+    );
+  } catch {
+    return true;
+  }
+}
+
 export interface BuildKnowLensEndpointUrlsOptions {
   appVersion?: string;
 }

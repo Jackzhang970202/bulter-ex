@@ -1,6 +1,7 @@
 import {
   ApiError,
   DEFAULT_KNOWLENS_ENDPOINT_ORIGIN,
+  isOfflineKnowLensEndpoint,
   normalizeKnowLensEndpointOrigin,
   rewriteKnowLensEndpointUrl,
   type ApiClient,
@@ -295,6 +296,11 @@ export class NodeApiClient implements ApiClient {
     const activeEndpointOrigin = endpointOrigin ?? DEFAULT_KNOWLENS_ENDPOINT_ORIGIN;
     const requestInput = rewriteKnowLensEndpointUrl(input, activeEndpointOrigin);
     const url = resolveUrl(requestInput);
+    // 本地版硬边界：默认占位域名不解析、不连接。上游的营销/套餐/灰度等功能
+    // 即使仍被调用，也只能在本地失败，不能把 device_mid、版本或账号凭据发出去。
+    if (isOfflineKnowLensEndpoint(url)) {
+      throw new Error("LOCAL_ONLY_ENDPOINT_BLOCKED: KnowLens 本地版不访问未配置的远端后端");
+    }
     const method = resolveMethod(init);
     const timeoutMs = init?.timeoutMs;
     const controller = timeoutMs && timeoutMs > 0 ? new AbortController() : null;
