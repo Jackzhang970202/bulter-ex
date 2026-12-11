@@ -231,6 +231,8 @@ export type ServiceChannelName = (typeof ServiceChannels)[keyof typeof ServiceCh
 export const PlatformChannels = {
   /** KnowLens 业务页（经验中心/知识库/技能）→ main：代理本地 Python 服务请求 */
   KnowLensPageRequest: "knowlens:page-request",
+  /** 主窗口 → main：本地数据库数据源管理（设置页 / 输入框数据源选择） */
+  KnowLensDataSources: "knowlens:data-sources",
   /** renderer → main：释放插件 UI 沙箱（关闭 ports、撤 protocol handler、清 partition） */
   PluginSandboxDispose: "knowlens:plugin-sandbox-dispose",
   PluginSandboxCopyImage: "knowlens:plugin-sandbox-copy-image",

@@ -109,6 +109,99 @@ def tool_skill_search(arguments: dict, _meta: dict) -> str:
     return _text(result)
 
 
+def tool_db_list_sources(arguments: dict, _meta: dict) -> str:
+    from .platform.dbsource import registry
+    return _text({"items": registry.list_sources()})
+
+
+def tool_db_describe(arguments: dict, _meta: dict) -> str:
+    from .platform.dbsource import introspect, registry
+    source_id = str(arguments.get("source_id") or "")
+    table_name = str(arguments.get("table") or "").strip()
+    source = registry.get_public(source_id)
+    if not source:
+        raise ValueError("数据源不存在")
+    schema = introspect.load_schema(source_id)
+    if not schema:
+        raise ValueError("该数据源尚未抓取元数据")
+    tables = schema.get("tables") or []
+    if table_name:
+        table = introspect.find_table(schema, table_name)
+        if not table:
+            raise ValueError("表不存在或不在当前元数据中")
+        return _text({
+            "source": source,
+            "table": {
+                "schema": table.get("schema"),
+                "name": table.get("name"),
+                "comment": table.get("comment"),
+                "columns": table.get("columns") or [],
+                "primary_key": table.get("primary_key") or [],
+                "foreign_keys": table.get("foreign_keys") or [],
+                "sample_rows": (table.get("sample_rows") or [])[:2],
+            },
+        })
+    return _text({
+        "source": source,
+        "tables": [
+            {
+                "schema": item.get("schema"),
+                "name": item.get("name"),
+                "comment": item.get("comment"),
+                "columns": [column.get("name") for column in item.get("columns") or []],
+            }
+            for item in tables
+        ],
+    })
+
+
+def tool_db_ask(arguments: dict, _meta: dict) -> str:
+    from .platform.dbsource import ask as db_ask
+    source_id = str(arguments.get("source_id") or "")
+    question = str(arguments.get("question") or "").strip()
+    if not source_id or not question:
+        raise ValueError("source_id 和 question 不能为空")
+    result = db_ask.ask(source_id, question, user_id="mcp")
+    if not result.get("ok"):
+        raise ValueError(result.get("error") or "数据库问数失败")
+    payload = result.get("result") or {}
+    rows = payload.get("rows") or []
+    return _text({
+        "mode": result.get("mode"),
+        "summary": result.get("summary") or "",
+        "sql": result.get("sql") or "",
+        "tables": result.get("tables") or [],
+        "columns": payload.get("columns") or [],
+        "rows": rows[:50],
+        "row_count": payload.get("row_count") or len(rows),
+        "truncated": bool(payload.get("truncated")),
+        "chart": result.get("chart"),
+        "citations": result.get("citations") or [],
+    })
+
+
+def tool_db_query(arguments: dict, _meta: dict) -> str:
+    from .platform.dbsource import guard, introspect, registry
+    source_id = str(arguments.get("source_id") or "")
+    sql = str(arguments.get("sql") or "").strip()
+    source = registry.get_source(source_id)
+    if not source:
+        raise ValueError("数据源不存在")
+    schema = introspect.load_schema(source_id)
+    if not schema:
+        raise ValueError("该数据源尚未抓取元数据")
+    checked = guard.validate_sql(sql, source.get("dialect"), schema, max_rows=200)
+    result = registry.connector_for(source).query(
+        checked["sql"], max_rows=200, timeout_ms=30000,
+    )
+    return _text({
+        "columns": result.get("columns") or [],
+        "rows": (result.get("rows") or [])[:50],
+        "row_count": result.get("row_count") or 0,
+        "truncated": bool(result.get("truncated")),
+    })
+
+
 def tool_skill_install(arguments: dict, _meta: dict) -> str:
     return _text(skills_api.install({"id": arguments.get("id")}))
 
@@ -206,6 +299,51 @@ TOOLS = [
             "properties": {"id": {"type": "string"}},
         },
     },
+    {
+        "name": "db_list_sources",
+        "description": "列出已配置的数据库数据源（id/名称/类型/状态）。",
+        "inputSchema": {"type": "object", "properties": {}},
+        "annotations": {"readOnlyHint": True},
+    },
+    {
+        "name": "db_describe",
+        "description": "读取指定数据源的表结构；不传 table 时返回表清单。",
+        "inputSchema": {
+            "type": "object",
+            "required": ["source_id"],
+            "properties": {
+                "source_id": {"type": "string"},
+                "table": {"type": "string"},
+            },
+        },
+        "annotations": {"readOnlyHint": True},
+    },
+    {
+        "name": "db_ask",
+        "description": "对指定数据库数据源提问。返回结论、SQL、结果表和图表配置。",
+        "inputSchema": {
+            "type": "object",
+            "required": ["source_id", "question"],
+            "properties": {
+                "source_id": {"type": "string"},
+                "question": {"type": "string"},
+            },
+        },
+        "annotations": {"readOnlyHint": True},
+    },
+    {
+        "name": "db_query",
+        "description": "在指定数据源执行只读 SQL（单条 SELECT/WITH）。",
+        "inputSchema": {
+            "type": "object",
+            "required": ["source_id", "sql"],
+            "properties": {
+                "source_id": {"type": "string"},
+                "sql": {"type": "string"},
+            },
+        },
+        "annotations": {"readOnlyHint": True},
+    },
 ]
 
 HANDLERS = {
@@ -216,6 +354,10 @@ HANDLERS = {
     "knowledge_read": tool_knowledge_read,
     "skill_search": tool_skill_search,
     "skill_install": tool_skill_install,
+    "db_list_sources": tool_db_list_sources,
+    "db_describe": tool_db_describe,
+    "db_ask": tool_db_ask,
+    "db_query": tool_db_query,
 }
 
 

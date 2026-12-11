@@ -25,6 +25,7 @@ import {
   FileSearch,
   RefreshCw,
   User,
+  Database,
 } from "lucide-react";
 import { isSettingsSectionEnabled, type SettingsSectionId } from "@/lib/settingsNavigation.js";
 import type { Theme } from "@/useTheme.js";
@@ -179,6 +180,13 @@ const BASE_SETTINGS_SECTIONS: SettingsSectionDefinition[] = [
     titleId: "settings.workspaceFileSearch.title",
     groupId: "basics",
   },
+  // 数据源紧跟数据同步：配置数据库后在对话输入框的 ＋ 菜单中选择。
+  {
+    id: "dataSources",
+    icon: Database,
+    titleId: "settings.dataSources.title",
+    groupId: "dataAndStats",
+  },
   // 数据同步是「数据与统计」的第一项（docs/remote/data-sync.md），仅桌面端显示。
   {
     id: "dataSync",
@@ -241,6 +249,7 @@ export function createSettingsPageConfig({
   const showComputerUse = isDesktop || isMacDesktop || isWindowsDesktop;
   const settingsSections = BASE_SETTINGS_SECTIONS.filter((section) => {
     if (section.id === "computerUse" && !showComputerUse) return false;
+    if (section.id === "dataSources" && !isDesktop) return false;
     return isSettingsSectionEnabled(section.id);
   });
   const settingsSectionGroups = BASE_SETTINGS_SECTION_GROUPS.map((group) => ({

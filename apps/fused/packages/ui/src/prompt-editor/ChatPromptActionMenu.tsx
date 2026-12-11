@@ -9,7 +9,7 @@ import { getSessionMentionWorkspaceScope } from "@/mentions/mentionPanelRouting.
 import { useChatViewActiveTaskProvider } from "@/v4/activeTaskProvider.js";
 import { useMemo, useRef, useState, type MutableRefObject } from "react";
 import type { EditorState } from "lexical";
-import { GoalIcon, Info, PaperclipIcon, PlusIcon, Workflow } from "lucide-react";
+import { Database, GoalIcon, Info, PaperclipIcon, PlusIcon, Workflow } from "lucide-react";
 import { ControlHintTooltip } from "@/ControlHintTooltip.js";
 import { Button } from "@/components/ui/button.js";
 import { Popover, PopoverAnchor, PopoverContent, PopoverTrigger } from "@/components/ui/popover.js";
@@ -35,6 +35,7 @@ type QuickCommand = keyof typeof QUICK_COMMANDS;
 export function ChatPromptActionMenu({
   actionMenuTitle,
   attachmentAction,
+  dataSourceAction,
   disabled,
   disabledReason,
   inputApiRef,
@@ -51,6 +52,10 @@ export function ChatPromptActionMenu({
     onSelect: () => void;
     testId?: string;
     menuItemTestId?: string;
+  };
+  dataSourceAction?: {
+    label: string;
+    onSelect: () => void;
   };
   disabled?: boolean;
   disabledReason?: string;
@@ -117,9 +122,12 @@ export function ChatPromptActionMenu({
     })),
   );
   const mentionItems = [...plugins.items, ...contextGroups.flatMap((group) => group.items)];
-  const attachmentCount = attachmentAction ? 1 : 0;
+  const addActions = [
+    ...(attachmentAction ? [{ kind: "attachment" as const, ...attachmentAction }] : []),
+    ...(dataSourceAction ? [{ kind: "datasource" as const, ...dataSourceAction }] : []),
+  ];
   const options = [
-    ...(attachmentAction ? [{ disabled: false }] : []),
+    ...addActions.map(() => ({ disabled: false })),
     ...quickCommands.map(() => ({ disabled: false })),
     ...mentionItems,
   ];
@@ -129,26 +137,28 @@ export function ChatPromptActionMenu({
       title: intl.formatMessage({ id: "chat.composer.addSection" }),
       emptyText: "",
       options: [
-        ...(attachmentAction
-          ? [
-              {
-                id: "attach-files",
-                label: attachmentAction.label,
-                description: "",
-                content: (
-                  <>
-                    <PaperclipIcon className="size-4 shrink-0" />
-                    <span
-                      className="truncate text-ui-base font-medium"
-                      data-testid={attachmentAction.menuItemTestId}
-                    >
-                      {attachmentAction.label}
-                    </span>
-                  </>
-                ),
-              },
-            ]
-          : []),
+        ...addActions.map((action) => ({
+          id: action.kind === "attachment" ? "attach-files" : "add-data-source",
+          label: action.label,
+          description: "",
+          content: (
+            <>
+              {action.kind === "attachment" ? (
+                <PaperclipIcon className="size-4 shrink-0" />
+              ) : (
+                <Database className="size-4 shrink-0" />
+              )}
+              <span
+                className="truncate text-ui-base font-medium"
+                data-testid={
+                  action.kind === "attachment" ? action.menuItemTestId : "chat-datasource-menu-item"
+                }
+              >
+                {action.label}
+              </span>
+            </>
+          ),
+        })),
         ...quickCommands.map((command) => {
           const { id, labelId, Icon } = QUICK_COMMANDS[command];
           const label = intl.formatMessage({ id: labelId });
@@ -196,11 +206,11 @@ export function ChatPromptActionMenu({
   const selectOption = (index: number) => {
     if (disabled || !options[index] || options[index].disabled) return;
     setOpen(false);
-    if (attachmentAction && index === 0) {
-      attachmentAction.onSelect();
+    if (index < addActions.length) {
+      addActions[index]?.onSelect();
       return;
     }
-    const command = quickCommands[index - attachmentCount];
+    const command = quickCommands[index - addActions.length];
     const item = command
       ? buildSlashApplyMentionPayload({
           id: `slash:${command}`,
@@ -209,7 +219,7 @@ export function ChatPromptActionMenu({
           label: `/${command}`,
           description: "",
         })
-      : mentionItems[index - attachmentCount - quickCommands.length];
+      : mentionItems[index - addActions.length - quickCommands.length];
     if (!item) return;
     restoreEditorFocusRef.current = true;
     inputApiRef.current?.insertMention(item, selectionStateRef.current);

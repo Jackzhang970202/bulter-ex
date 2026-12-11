@@ -340,6 +340,20 @@ contextBridge.exposeInMainWorld("knowlens", {
   /** renderer 日志通过 IPC 传到 main 进程统一存储 */
   log: (level: "info" | "warn" | "error", args: unknown[]) =>
     ipcRenderer.send(PlatformChannels.Log, { level, args }),
+  /** 本地数据库数据源管理（设置页 / 输入框数据源选择） */
+  knowLensDataSources: {
+    list: () => ipcRenderer.invoke(PlatformChannels.KnowLensDataSources, { method: "list" }),
+    create: (input: unknown) =>
+      ipcRenderer.invoke(PlatformChannels.KnowLensDataSources, { method: "create", input }),
+    update: (id: string, input: unknown) =>
+      ipcRenderer.invoke(PlatformChannels.KnowLensDataSources, { method: "update", id, input }),
+    remove: (id: string) =>
+      ipcRenderer.invoke(PlatformChannels.KnowLensDataSources, { method: "remove", id }),
+    test: (id: string) =>
+      ipcRenderer.invoke(PlatformChannels.KnowLensDataSources, { method: "test", id }),
+    introspect: (id: string) =>
+      ipcRenderer.invoke(PlatformChannels.KnowLensDataSources, { method: "introspect", id }),
+  },
   /** 打开系统目录选择框，返回选中路径或 null */
   selectDirectory: (): Promise<string | null> =>
     ipcRenderer.invoke(PlatformChannels.SelectDirectory),

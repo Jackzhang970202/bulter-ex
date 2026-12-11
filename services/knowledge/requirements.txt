@@ -22,6 +22,11 @@ pandas>=2.0
 openpyxl>=3.1
 xlrd>=2.0
 
+# 数据库问数（按需懒加载；缺失时只影响数据库数据源）
+psycopg2-binary>=2.9
+PyMySQL>=1.1
+sqlglot>=25
+
 # Office 解析
 python-docx>=1.1
 python-pptx>=0.6

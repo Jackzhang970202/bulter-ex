@@ -126,6 +126,10 @@ export function ensureKnowLensMcpConfig(): void {
       "mcp__knowlens__knowledge_search",
       "mcp__knowlens__knowledge_read",
       "mcp__knowlens__skill_search",
+      "mcp__knowlens__db_list_sources",
+      "mcp__knowlens__db_describe",
+      "mcp__knowlens__db_ask",
+      "mcp__knowlens__db_query",
     ]) {
       if (!allowed.includes(tool)) allowed.push(tool);
     }

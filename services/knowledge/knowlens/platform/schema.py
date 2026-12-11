@@ -124,9 +124,31 @@ CREATE INDEX IF NOT EXISTS idx_pf_notif_user ON pf_notifications(user_id, read, 
 """
 
 
+DB_DDL = """
+CREATE TABLE IF NOT EXISTS pf_db_sources(
+  id TEXT PRIMARY KEY, name TEXT NOT NULL, dialect TEXT NOT NULL,
+  host TEXT NOT NULL, port INTEGER NOT NULL, database TEXT DEFAULT '',
+  schema_name TEXT DEFAULT '', username TEXT DEFAULT '',
+  secret_enc TEXT DEFAULT '', options JSON DEFAULT '{}',
+  read_only INTEGER DEFAULT 1, status TEXT DEFAULT 'untested',
+  last_error TEXT DEFAULT '', last_tested_at TEXT,
+  schema_hash TEXT DEFAULT '', schema_updated_at TEXT,
+  table_count INTEGER DEFAULT 0, owner_id TEXT DEFAULT '',
+  created_at TEXT, updated_at TEXT);
+CREATE TABLE IF NOT EXISTS pf_db_audit(
+  id TEXT PRIMARY KEY, source_id TEXT NOT NULL, user_id TEXT DEFAULT '',
+  question TEXT DEFAULT '', sql TEXT DEFAULT '', status TEXT DEFAULT '',
+  row_count INTEGER DEFAULT 0, ms INTEGER DEFAULT 0, error TEXT DEFAULT '',
+  created_at TEXT);
+CREATE INDEX IF NOT EXISTS idx_pf_db_audit_source
+  ON pf_db_audit(source_id, created_at);
+"""
+
+
 def init():
     c = db.conn()
     c.executescript(DDL)
+    c.executescript(DB_DDL)
     fcols = {r[1] for r in c.execute("PRAGMA table_info(pf_skills)")}
     for name, ddl in (("files", "JSON DEFAULT '[]'"),
                       ("package_dir", "TEXT DEFAULT ''")):

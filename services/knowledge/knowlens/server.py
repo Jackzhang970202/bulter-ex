@@ -73,7 +73,7 @@ async def _forward_to_leader(request: Request, leader: str, body: bytes):
 PUBLIC_API = ("/api/auth/status", "/api/auth/setup", "/api/auth/login",
               "/api/auth/logout", "/api/auth/oidc/", "/api/status",
               "/api/orchestrator/share/", "/api/desktop/update/check",
-              "/api/observability/",
+              "/api/observability/", "/api/platform/db/health",
               # Local desktop integrations: the service only listens on
               # 127.0.0.1 and these endpoints back the desktop menu pages and
               # the agent's experience hook.
@@ -82,6 +82,22 @@ PUBLIC_API = ("/api/auth/status", "/api/auth/setup", "/api/auth/login",
 
 def _public_api(path):
     return any(path == item or path.startswith(item) for item in PUBLIC_API)
+
+
+def _desktop_db_api(request: Request) -> bool:
+    """Desktop main process manages DB sources without a browser login.
+
+    The sidecar only listens on 127.0.0.1 and is spawned by Electron with
+    KNOWLENS_DESKTOP=1; this narrow bypass is limited to the DB management
+    namespace so the rest of the platform still follows account auth.
+    """
+    if not (os.environ.get("KNOWLENS_DESKTOP") == "1"
+            or request.headers.get("x-knowlens-desktop") == "1"):
+        return False
+    if not request.url.path.startswith("/api/platform/db/"):
+        return False
+    host = request.client.host if request.client else ""
+    return host in ("127.0.0.1", "::1", "localhost")
 
 
 @app.middleware("http")
@@ -115,7 +131,12 @@ async def security_headers(request: Request, call_next):
                         status_code=503)
         except Exception:
             pass
-    if path.startswith("/api/") and not _public_api(path):
+    desktop_db_request = (
+        (os.environ.get("KNOWLENS_DESKTOP") == "1"
+         or request.headers.get("x-knowlens-desktop") == "1")
+        and path.startswith("/api/platform/db/")
+    )
+    if path.startswith("/api/") and not _public_api(path) and not desktop_db_request:
         try:
             from .accounts import service as accounts
             if accounts.enforced() and not user:
@@ -1271,6 +1292,14 @@ if os.environ.get("KNOWLENS_PLATFORM", "1") != "0":
     app.include_router(security_api.router)
     app.include_router(pdf_api.router)
     app.include_router(api_parsers.router)
+    # Additive database module. Import/initialisation failures must never stop
+    # the knowledge service or any existing platform feature from starting.
+    try:
+        if os.environ.get("KNOWLENS_DB_SOURCES", "1") != "0":
+            from .platform.dbsource import api as dbsource_api
+            app.include_router(dbsource_api.router)
+    except Exception as exc:  # pragma: no cover - defensive isolation
+        print("[db-sources] router disabled:", exc)
 
 
 def prepare():

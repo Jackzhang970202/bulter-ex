@@ -292,6 +292,10 @@ export type {
   WSLDistro,
   WindowControlsOverlayReadyPayload,
   KnowLensStdioTapDevState,
+  KnowLensDataSource,
+  KnowLensDataSourceInput,
+  KnowLensDataSourceTestResult,
+  KnowLensDataSourceIntrospectionResult,
 } from "./platform.js";
 export type {
   CuaAccessibilitySettingsResult,

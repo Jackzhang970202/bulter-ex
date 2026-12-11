@@ -814,9 +814,62 @@ export type CuaOsSupport =
  * 比如 native dialog、窗口生命周期控制等。
  * 业务服务（文件、终端、凭据等）走 IServiceAccessor 的 RPC 通道。
  */
+export interface KnowLensDataSource {
+  id: string;
+  name: string;
+  dialect: string;
+  dialect_label?: string;
+  host: string;
+  port: number;
+  database: string;
+  schema_name?: string;
+  username?: string;
+  status: "untested" | "ok" | "error" | string;
+  last_error?: string;
+  last_tested_at?: string | null;
+  schema_updated_at?: string | null;
+  table_count?: number;
+  has_password?: boolean;
+}
+
+export interface KnowLensDataSourceInput {
+  name: string;
+  dialect: "postgres" | "mysql" | string;
+  host: string;
+  port: number;
+  database: string;
+  schema_name?: string;
+  username: string;
+  password?: string;
+  options?: Record<string, unknown>;
+}
+
+export interface KnowLensDataSourceTestResult {
+  ok: boolean;
+  version?: string;
+  latency_ms?: number;
+}
+
+export interface KnowLensDataSourceIntrospectionResult {
+  ok: boolean;
+  tables: number;
+  truncated?: boolean;
+  captured_at?: string;
+}
+
 export interface IPlatformService {
   /** 是否支持当前客户端本机文件的默认应用与目录操作；Web 不具备此能力。 */
   canOpenLocalFiles?: boolean;
+
+  /** 桌面端数据源管理；Web/手机端不提供，缺席时设置页隐藏入口。 */
+  knowLensDataSources?: {
+    list(): Promise<KnowLensDataSource[]>;
+    create(input: KnowLensDataSourceInput): Promise<KnowLensDataSource>;
+    update(id: string, input: KnowLensDataSourceInput): Promise<KnowLensDataSource>;
+    remove(id: string): Promise<void>;
+    test(id: string): Promise<KnowLensDataSourceTestResult>;
+    introspect(id: string): Promise<KnowLensDataSourceIntrospectionResult>;
+  };
 
   /** 当前平台的文件选择框是否能返回 agent 可访问的本地绝对路径 */
   canSelectFilePath?: boolean;

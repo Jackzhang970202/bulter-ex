@@ -110,6 +110,7 @@ import {
   stopKnowLensService,
 } from "./knowlensService.js";
 import { openKnowLensPageWindow, registerKnowLensPageIpc } from "./knowlensPageWindow.js";
+import { registerKnowLensDataSourcesIpc } from "./desktopKnowLensDataSourcesIpc.js";
 import {
   acknowledgePostUpdateReleaseNotes,
   getAutoUpdaterState,
@@ -2255,6 +2256,7 @@ app.whenReady().then(async () => {
   markMainLaunchAppReady();
   ensureKnowLensMcpConfig();
   registerKnowLensPageIpc();
+  registerKnowLensDataSourcesIpc();
   void startKnowLensService();
   // Diagnostic entry used by packaging smoke tests; harmless in normal use.
   const pageArg = process.argv.find((arg) => arg.startsWith("--knowlens-page="));

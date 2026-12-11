@@ -2511,6 +2511,10 @@ window.KP = (function () {
     code_execution: "执行代码", report_generation: "生成结论与依据",
     chart_generation: "判断图表", knowledge: "检索知识库",
     knowledge_merge: "合并表格与知识库",
+    connect: "连接数据库", tables: "读取表结构", samples: "读取样例数据",
+    schema: "读取表结构", recall: "选择相关表",
+    sql_generation: "生成 SQL", validation: "校验 SQL", execution: "执行查询",
+    repair: "修复 SQL", done: "完成",
   };
 
   const CHAT_KINDS = {
@@ -2520,6 +2524,7 @@ window.KP = (function () {
     team: { label: "团队", icon: "👥", hint: "对话型 · 过程见右侧轨迹" },
     workflow: { label: "工作流", icon: "🔀", hint: "运行型 · 一次性表单" },
     excel: { label: "问数", icon: "📊", hint: "Excel 问数 · 上传表格后直接问" },
+    db: { label: "数据库", icon: "🗄️", hint: "数据库问数 · 选择数据源后直接问" },
     external: { label: "外部", icon: "🔗", hint: "外部运行时 · zdata 多智能体" },
   };
 
@@ -2541,6 +2546,7 @@ window.KP = (function () {
       team: '<circle cx="8" cy="9" r="2.6"/><circle cx="16" cy="9" r="2.6"/><path d="M3 20a5 5 0 0 1 10 0M11 20a5 5 0 0 1 10 0"/>',
       workflow: '<rect x="3" y="3" width="6" height="5" rx="1.5"/><rect x="15" y="16" width="6" height="5" rx="1.5"/><path d="M9 5.5h4a2 2 0 0 1 2 2v8.5M6 8v8a2 2 0 0 0 2 2h7"/>',
       excel: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M9 4v16M15 4v16"/>',
+      db: '<ellipse cx="12" cy="5.5" rx="7" ry="2.8"/><path d="M5 5.5v6c0 1.6 3.1 2.8 7 2.8s7-1.2 7-2.8v-6"/><path d="M5 11.5v6c0 1.6 3.1 2.8 7 2.8s7-1.2 7-2.8v-6"/>',
       external: '<path d="M10 13a5 5 0 0 0 7.5.5l2-2a5 5 0 0 0-7-7l-1.2 1.2"/><path d="M14 11a5 5 0 0 0-7.5-.5l-2 2a5 5 0 0 0 7 7l1.2-1.2"/>',
     };
     return `<svg width="14" height="14" viewBox="0 0 24 24" fill="none"
@@ -2747,6 +2753,421 @@ window.KP = (function () {
     });
   }
 
+
+  /* ────────────────────────── 数据库问数 ────────────────────────── */
+
+  const DB_DIALECT_LABEL = { postgres: "PostgreSQL", mysql: "MySQL" };
+  const DB_STATUS = {
+    ok: ["ok", "已连接"], error: ["err", "连接失败"], untested: ["gray", "未测试"],
+  };
+
+  function dbDialectLabel(dialect) {
+    return DB_DIALECT_LABEL[dialect] || dialect || "数据库";
+  }
+
+  function dbStatusBadge(status) {
+    const [cls, text] = DB_STATUS[status] || ["gray", status || "未测试"];
+    return `<span class="badge ${cls}">${E(text)}</span>`;
+  }
+
+  async function loadDbSources() {
+    try {
+      S._dbSources = (await api("/api/platform/db/sources")).items || [];
+    } catch (e) {
+      S._dbSources = [];
+    }
+    return S._dbSources;
+  }
+
+  async function openDbPicker() {
+    let items = [];
+    try { items = await loadDbSources(); }
+    catch (e) { toast(e.message, "err"); return; }
+    openDrawerLike("选择数据库", `
+      <div class="kp-head"><span class="kp-meta">选择数据源后直接问数，查询只读，不会修改数据库</span>
+        <span class="spacer" style="flex:1"></span>
+        <button class="btn sm primary" onclick="KP.dbForm()">＋ 新建数据源</button></div>
+      <div class="kp-list">
+        ${items.map((s) => `<div class="kp-row kp-db-row">
+          <span class="kp-db-ico">🗄️</span>
+          <div class="kp-db-main"><b>${E(s.name)}</b>
+            <small>${E(dbDialectLabel(s.dialect))} · ${E(s.host)}:${E(s.port)} / ${E(s.database)}
+              · ${num(s.table_count)} 表 · ${E(fmt(s.last_tested_at))}</small></div>
+          <span class="spacer"></span>${dbStatusBadge(s.status)}
+          <button class="btn sm primary" onclick="KP.dbUse('${E(s.id)}')">使用</button>
+          <button class="btn sm ghost" onclick="KP.openDbManager()">管理</button>
+        </div>`).join("") || empty("还没有数据源", "新建 PostgreSQL / MySQL 数据源后即可问数")}
+      </div>`,
+      `<button class="btn" onclick="closeModal()">取消</button>`);
+  }
+
+  async function dbUse(id) {
+    let source = (S._dbSources || []).find((x) => x.id === id);
+    if (!source) {
+      try { source = (await api(`/api/platform/db/sources/${encodeURIComponent(id)}`)).source; }
+      catch (e) { toast(e.message, "err"); return; }
+    }
+    closeModal();
+    closeTargetHub();
+    applyTarget("db", {
+      id: source.id, name: source.name, avatar: "🗄️",
+      status: "数据库问数", dialect: source.dialect,
+      table_count: source.table_count || 0,
+    });
+  }
+
+  async function openDbManager() {
+    let items = [];
+    try { items = await loadDbSources(); }
+    catch (e) { toast(e.message, "err"); return; }
+    openDrawerLike("数据源管理", `
+      <div class="kp-head"><span class="kp-meta">连接信息保存在本机，密码加密存储</span>
+        <span class="spacer" style="flex:1"></span>
+        <button class="btn sm primary" onclick="KP.dbForm()">＋ 新建数据源</button></div>
+      <div class="kp-list">
+        ${items.map((s) => `<div class="kp-row kp-db-row">
+          <span class="kp-db-ico">🗄️</span>
+          <div class="kp-db-main"><b>${E(s.name)}</b>
+            <small>${E(dbDialectLabel(s.dialect))} · ${E(s.host)}:${E(s.port)} / ${E(s.database)}
+              · ${num(s.table_count)} 表</small></div>
+          <span class="spacer"></span>${dbStatusBadge(s.status)}
+          <button class="btn sm" onclick="KP.dbTest('${E(s.id)}')">测试</button>
+          <button class="btn sm" onclick="KP.dbIntrospect('${E(s.id)}')">抓取</button>
+          <button class="btn sm" onclick="KP.dbSchema('${E(s.id)}')">表结构</button>
+          <button class="btn sm" onclick="KP.dbSql('${E(s.id)}')">SQL</button>
+          <button class="btn sm" onclick="KP.dbForm('${E(s.id)}')">编辑</button>
+          <button class="btn sm danger" onclick="KP.dbDelete('${E(s.id)}')">删除</button>
+        </div>`).join("") || empty("还没有数据源", "新建 PostgreSQL / MySQL 数据源")}
+      </div>`,
+      `<button class="btn" onclick="closeModal()">关闭</button>`);
+  }
+
+  async function dbForm(id) {
+    let source = null;
+    if (id) {
+      try { source = (await api(`/api/platform/db/sources/${encodeURIComponent(id)}`)).source; }
+      catch (e) { toast(e.message, "err"); return; }
+    }
+    const s = source || {};
+    const dialect = s.dialect || "postgres";
+    openModal(id ? "编辑数据源" : "新建数据源", `
+      <input type="hidden" id="db-f-id" value="${E(id || "")}">
+      <div class="kp-form kp-db-form">
+        <label>名称<input id="db-f-name" value="${E(s.name || "")}" placeholder="例如：生产库"></label>
+        <label>类型<select id="db-f-dialect" onchange="KP.dbPortHint()">
+          ${options(["postgres", "mysql"], dialect)}
+        </select></label>
+        <div class="kp-db-grid">
+          <label>Host<input id="db-f-host" value="${E(s.host || "")}" placeholder="10.0.0.12"></label>
+          <label>端口<input id="db-f-port" type="number" value="${E(s.port || (dialect === "mysql" ? 3306 : 5432))}"></label>
+        </div>
+        <div class="kp-db-grid">
+          <label>数据库<input id="db-f-database" value="${E(s.database || "")}" placeholder="dbname"></label>
+          <label>Schema<input id="db-f-schema" value="${E(s.schema_name || "")}" placeholder="public / 留空"></label>
+        </div>
+        <div class="kp-db-grid">
+          <label>用户名<input id="db-f-username" value="${E(s.username || "")}"></label>
+          <label>密码<input id="db-f-password" type="password" placeholder="${id ? "留空表示不修改" : "数据库密码"}"></label>
+        </div>
+        <div class="kp-db-grid">
+          <label>SSL<select id="db-f-sslmode">
+            ${options(["", "disable", "prefer", "require", "verify-ca", "verify-full"], (s.options || {}).sslmode || "")}
+          </select></label>
+          <label>返回行数<input id="db-f-maxrows" type="number" value="${E((s.options || {}).max_rows || 200)}"></label>
+        </div>
+        <label>查询超时（毫秒）<input id="db-f-timeout" type="number" value="${E((s.options || {}).timeout_ms || 30000)}"></label>
+        <div class="kp-meta">建议使用只读账号；应用层会强制只读并自动加行数上限。</div>
+      </div>`,
+      `<button class="btn" onclick="closeModal()">取消</button>
+       <button class="btn" onclick="KP.dbTestForm()">测试连接</button>
+       <button class="btn primary" onclick="KP.dbSave('${E(id || "")}')">保存</button>`);
+  }
+
+  function dbPortHint() {
+    const dialect = val("db-f-dialect");
+    const port = el("db-f-port");
+    if (port && !port.value) port.value = dialect === "mysql" ? "3306" : "5432";
+  }
+
+  function dbFormPayload() {
+    const dialect = val("db-f-dialect");
+    return {
+      name: val("db-f-name"), dialect,
+      host: val("db-f-host"), port: Number(val("db-f-port") || 0),
+      database: val("db-f-database"), schema_name: val("db-f-schema"),
+      username: val("db-f-username"), password: val("db-f-password"),
+      options: {
+        sslmode: val("db-f-sslmode"),
+        max_rows: Number(val("db-f-maxrows") || 200),
+        timeout_ms: Number(val("db-f-timeout") || 30000),
+      },
+    };
+  }
+
+  async function dbSave(id) {
+    const payload = dbFormPayload();
+    if (!id && !payload.password) return toast("新建数据源需要填写密码", "err");
+    if (!payload.password) delete payload.password;
+    try {
+      const r = await api(id ? `/api/platform/db/sources/${encodeURIComponent(id)}` : "/api/platform/db/sources", {
+        method: id ? "PUT" : "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      toast("数据源已保存", "ok");
+      closeModal();
+      closeTargetHub();
+      await loadDbSources();
+      if (S.chat && S.chat.kind === "db" && S.chat.id === (r.source || {}).id) {
+        S.chat.name = (r.source || {}).name || S.chat.name;
+      }
+      if (S.chat && S.chat.kind === "db") loadDbProfile();
+    } catch (e) { toast(e.message, "err"); }
+  }
+
+  async function dbTestForm() {
+    const payload = dbFormPayload();
+    payload.id = val("db-f-id");
+    if (!payload.password) delete payload.password;
+    try {
+      const r = await api("/api/platform/db/test", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      toast(`连接成功：${String(r.version || "").slice(0, 60)}`, "ok");
+    } catch (e) { toast(e.message, "err"); }
+  }
+
+  async function dbTest(id) {
+    try {
+      const r = await api(`/api/platform/db/sources/${encodeURIComponent(id)}/test`, { method: "POST" });
+      toast(`连接成功：${String(r.version || "").slice(0, 60)}`, "ok");
+      await loadDbSources();
+      openDbManager();
+    } catch (e) { toast(e.message, "err"); }
+  }
+
+  async function dbIntrospect(id) {
+    openModal("抓取元数据", `<div class="kp-meta" id="kp-db-progress">正在连接…</div>
+      <div class="kp-db-progress" id="kp-db-progress-list"></div>`,
+      `<button class="btn" onclick="closeModal()">关闭</button>`);
+    try {
+      await stream(`/api/platform/db/sources/${encodeURIComponent(id)}/introspect`, {}, (ev) => {
+        const list = el("kp-db-progress-list");
+        if (ev.type === "stage" && list) {
+          const row = document.createElement("div");
+          row.className = "kp-meta";
+          row.textContent = (STAGE_LABEL[ev.name] || ev.name) + (ev.detail ? " · " + ev.detail : "");
+          list.appendChild(row);
+        } else if (ev.type === "result") {
+          const head = el("kp-db-progress");
+          if (head) head.textContent = `已抓取 ${ev.tables} 张表`;
+          toast(`元数据抓取完成：${ev.tables} 张表`, "ok");
+          loadDbSources();
+          if (S.chat && S.chat.kind === "db") loadDbProfile();
+        } else if (ev.type === "error") {
+          toast(ev.message || "抓取失败", "err");
+        }
+      });
+    } catch (e) { toast(e.message, "err"); }
+  }
+
+  async function dbDelete(id) {
+    if (!confirm("删除该数据源？本地保存的连接信息和元数据会一起删除。")) return;
+    try {
+      await api(`/api/platform/db/sources/${encodeURIComponent(id)}`, { method: "DELETE" });
+      toast("已删除", "ok");
+      await loadDbSources();
+      openDbManager();
+    } catch (e) { toast(e.message, "err"); }
+  }
+
+  async function dbSchema(sourceId) {
+    const id = sourceId || (chatState().id || "");
+    if (!id) return;
+    let data = null;
+    try { data = await api(`/api/platform/db/sources/${encodeURIComponent(id)}/schema?summary=1`); }
+    catch (e) { toast(e.message, "err"); return; }
+    openDrawerLike("表结构", `
+      <div class="kp-head"><span class="kp-meta">${E(data.captured_at || "")} · ${num((data.tables || []).length)} 张表</span>
+        <span class="spacer" style="flex:1"></span>
+        <button class="btn sm" onclick="KP.dbIntrospect('${E(id)}')">刷新元数据</button></div>
+      <div class="kp-list">
+        ${(data.tables || []).map((t) => `<div class="kp-row kp-db-table-row">
+          <span class="kp-db-ico">${t.kind === "view" ? "👁️" : "▦"}</span>
+          <div class="kp-db-main"><b>${E(t.schema)}.${E(t.name)}</b>
+            <small>${E(t.comment || "")} · ${num((t.columns || []).length)} 列</small></div>
+          <span class="spacer"></span>
+          <button class="btn sm" data-name="${E(t.schema + "." + t.name)}"
+            onclick="KP.dbTable(this.dataset.name, '${E(id)}')">预览</button>
+        </div>`).join("") || empty("还没有表结构", "点击上方刷新元数据")}
+      </div>`,
+      `<button class="btn" onclick="closeModal()">关闭</button>`);
+  }
+
+  async function dbTable(name, sourceId) {
+    const id = sourceId || (chatState().id || "");
+    if (!id) return;
+    try {
+      const r = await api(`/api/platform/db/sources/${encodeURIComponent(id)}/tables/${encodeURIComponent(name)}/preview?limit=20`);
+      const cols = r.columns || [];
+      const rows = r.rows || [];
+      openDrawerLike("预览 · " + name, `
+        <div class="kp-excel-table"><table><thead><tr>${cols.map((c) => `<th>${E(c)}</th>`).join("")}</tr></thead>
+          <tbody>${rows.map((row) => `<tr>${row.map((v) => `<td>${E(String(v === null || v === undefined ? "" : v))}</td>`).join("")}</tr>`).join("")}</tbody></table></div>
+        <div class="kp-meta">${r.truncated ? "仅显示前 20 行" : `共 ${rows.length} 行`}</div>`,
+        `<button class="btn" onclick="closeModal()">关闭</button>`);
+    } catch (e) { toast(e.message, "err"); }
+  }
+
+  async function dbSql(sourceId) {
+    const id = sourceId || (chatState().id || "");
+    if (!id) return;
+    openModal("SQL 调试（只读）", `
+      <div class="kp-field"><label>SQL</label>
+        <textarea id="db-sql-text" rows="6" placeholder="SELECT ..."></textarea></div>
+      <div id="db-sql-result"></div>`,
+      `<button class="btn" onclick="closeModal()">关闭</button>
+       <button class="btn primary" onclick="KP.dbRunSql('${E(id)}')">执行</button>`);
+  }
+
+  async function dbRunSql(sourceId) {
+    const id = sourceId || (chatState().id || "");
+    const sql = val("db-sql-text");
+    if (!sql) return toast("请输入 SQL", "err");
+    const box = el("db-sql-result");
+    if (box) box.innerHTML = '<div class="kp-meta">执行中…</div>';
+    try {
+      const r = await api(`/api/platform/db/sources/${encodeURIComponent(id)}/query`, {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ sql }),
+      });
+      const result = r.result || {};
+      const cols = result.columns || [];
+      const rows = result.rows || [];
+      if (box) box.innerHTML = `<div class="kp-excel-table"><table><thead><tr>${cols.map((c) => `<th>${E(c)}</th>`).join("")}</tr></thead>
+        <tbody>${rows.map((row) => `<tr>${row.map((v) => `<td>${E(String(v === null || v === undefined ? "" : v))}</td>`).join("")}</tr>`).join("")}</tbody></table></div>
+        <div class="kp-meta">${result.truncated ? "结果已截断" : `共 ${rows.length} 行`} · ${result.ms || 0}ms</div>`;
+    } catch (e) {
+      if (box) box.innerHTML = `<div class="kp-meta" style="color:var(--err)">${E(e.message)}</div>`;
+    }
+  }
+
+  async function loadDbProfile() {
+    const box = el("kp-ws-profile");
+    if (!box) return;
+    const c = chatState();
+    if (!c.id) { box.innerHTML = ""; return; }
+    try {
+      const [src, schema] = await Promise.all([
+        api(`/api/platform/db/sources/${encodeURIComponent(c.id)}`).then((r) => r.source),
+        api(`/api/platform/db/sources/${encodeURIComponent(c.id)}/schema?summary=1`).catch(() => null),
+      ]);
+      c.name = src.name || c.name;
+      c.dialect = src.dialect || c.dialect;
+      c.tableCount = (schema && schema.tables ? schema.tables.length : 0);
+      const tables = (schema && schema.tables) || [];
+      const suggestions = dbSuggestions(tables);
+      box.innerHTML = `<div class="kp-excel-head">
+        <b>🗄️ ${E(c.name)}</b>
+        <span class="kp-meta">${E(dbDialectLabel(c.dialect))} · ${num(c.tableCount)} 张表</span>
+        <span class="spacer" style="flex:1"></span>
+        <button class="btn sm ghost" onclick="KP.openDbPicker()">换数据源</button>
+        <button class="btn sm ghost" onclick="KP.dbSchema()">表结构</button>
+        <button class="btn sm ghost" onclick="KP.openDbManager()">管理</button></div>
+        ${tables.length ? `<div class="kp-excel-sheets">${tables.slice(0, 6).map((t) =>
+          `<span class="kp-tag" title="${E((t.columns || []).join("、"))}">${E(t.name)} · ${num((t.columns || []).length)} 列</span>`).join("")}</div>` : ""}
+        ${tables.length ? "" : `<div class="kp-meta">尚未抓取表结构，请先点击「表结构」→「刷新元数据」。</div>`}
+        <div class="kp-excel-sug">${suggestions.map((q) =>
+          `<button class="kp-sug" onclick="KP.dbAskSuggestion('${E(q).replace(/'/g, "\\'")}')">${E(q)}</button>`).join("")}</div>`;
+    } catch (e) {
+      box.innerHTML = `<span class="kp-meta">数据源读取失败：${E(e.message)}</span>`;
+    }
+  }
+
+  function dbSuggestions(tables) {
+    const text = (tables || []).map((t) => `${t.name} ${(t.columns || []).join(" ")}`).join(" ").toLowerCase();
+    if (/revenue|sales|profit|amount|销售额|收入|利润/.test(text)) {
+      const year = new Date().getFullYear();
+      return [
+        `${year} 年各区域的销售额和利润率排名`,
+        "近 12 个月销售额趋势",
+        "利润贡献最高的前 10 个客户",
+        "各产品类别的收入占比",
+      ];
+    }
+    const first = (tables || [])[0];
+    const cols = (first && first.columns) || [];
+    return cols.slice(0, 3).map((c) => `按「${c}」统计数量`);
+  }
+
+  function dbAskSuggestion(q) {
+    const input = el("kp-ws-input");
+    if (!input) return;
+    input.value = q;
+    wsSend();
+  }
+
+  function renderDbResult(m, idx) {
+    let html = md2html(m.text || "").html;
+    if (m.sql) {
+      html += `<details class="kp-db-sql"><summary>查看 SQL</summary>
+        <pre>${E(m.sql)}</pre>
+        <div class="kp-db-sql-actions"><button class="btn sm" onclick="KP.dbCopySql(${idx})">复制 SQL</button></div>
+      </details>`;
+    }
+    const result = m.result || null;
+    if (result && Array.isArray(result.columns)) {
+      const cols = result.columns;
+      const rows = Array.isArray(result.rows) ? result.rows : [];
+      html += `<div class="kp-excel-table"><table><thead><tr>${cols.map((c) => `<th>${E(c)}</th>`).join("")}</tr></thead>
+        <tbody>${rows.slice(0, 40).map((row) => `<tr>${cols.map((_c, j) =>
+          `<td>${E(String(row[j] === null || row[j] === undefined ? "" : row[j]))}</td>`).join("")}</tr>`).join("")}</tbody></table>
+        ${rows.length > 40 || result.truncated ? `<div class="kp-meta">仅显示前 40 行${result.row_count ? `（查询返回 ${num(result.row_count)} 行）` : ""}${result.truncated ? "，结果已截断" : ""}</div>` : ""}</div>
+        <div class="kp-db-result-actions"><button class="btn sm" onclick="KP.dbExportCsv(${idx})">导出 CSV</button></div>`;
+    }
+    if (arr(m.tables).length) {
+      html += `<div class="kp-db-tables">${m.tables.map((t) => `<span class="kp-tag">${E(t)}</span>`).join("")}</div>`;
+    }
+    if (m.chart) {
+      html += `<div class="kp-excel-chart" id="kp-chart-${idx}" style="height:280px;margin-top:8px"></div>`;
+    }
+    if (arr(m.citations).length) {
+      html += `<div class="kp-cites"><div class="kp-meta">知识库依据</div>${m.citations.slice(0, 5).map((c) =>
+        `<div class="kp-cite"><b>${E(c.doc || "来源")}</b><small>${E([c.heading,
+          c.page ? "第" + c.page + "页" : "", c.base].filter(Boolean).join(" · "))}</small>
+          <div class="kp-meta">${E(c.excerpt || "")}</div></div>`).join("")}</div>`;
+    }
+    if (m.trace && (m.trace.repair_rounds || m.trace.confidence)) {
+      html += `<div class="kp-meta">识别表 ${num(m.trace.tables_considered)} 张 · 修复 ${num(m.trace.repair_rounds)} 轮 · 置信度 ${Number(m.trace.confidence || 0).toFixed(2)}</div>`;
+    }
+    return html;
+  }
+
+  function dbCopySql(index) {
+    const m = chatState().messages[index];
+    if (!m || !m.sql) return;
+    if (navigator.clipboard) {
+      navigator.clipboard.writeText(m.sql).then(() => toast("已复制 SQL", "ok"),
+        () => toast("复制失败", "err"));
+    } else toast("复制失败", "err");
+  }
+
+  function dbExportCsv(index) {
+    const m = chatState().messages[index];
+    const result = m && m.result;
+    if (!result || !Array.isArray(result.columns)) return;
+    const quote = (v) => '"' + String(v === null || v === undefined ? "" : v).replace(/"/g, '""') + '"';
+    const lines = [result.columns.map(quote).join(",")]
+      .concat((result.rows || []).map((row) => row.map(quote).join(",")));
+    const blob = new Blob(["\ufeff" + lines.join("\n")], { type: "text/csv;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "knowlens-query-result.csv";
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
 
   async function loadQuickTargets() {
     const box = el("kp-quick");
@@ -4280,6 +4701,21 @@ window.KP = (function () {
         S._excelItems = items;
         return;
       }
+      if (kind === "db") {
+        const items = await loadDbSources();
+        box.innerHTML = `<div class="kp-head"><span class="kp-meta">已配置的数据库</span>
+          <span class="spacer" style="flex:1"></span>
+          <button class="btn sm primary" onclick="KP.dbForm()">＋ 新建数据源</button></div>
+          <div class="kp-list">${items.map((s) => `<div class="kp-row kp-menu-item"
+            onclick="KP.dbUse('${E(s.id)}')">
+            <span class="kp-db-ico">🗄️</span>
+            <div class="kp-db-main"><b>${E(s.name)}</b>
+              <small>${E(dbDialectLabel(s.dialect))} · ${E(s.database)} · ${num(s.table_count)} 表</small></div>
+            <span class="spacer"></span>${dbStatusBadge(s.status)}
+            <span class="go">↵</span></div>`).join("")
+            || empty("还没有数据源", "新建 PostgreSQL / MySQL 数据源")}</div>`;
+        return;
+      }
       const endpoints = { agent: "/agents", expert: "/experts",
         team: "/teams", workflow: "/workflows" };
       const items = (await api("/api/platform" + endpoints[kind])).items || [];
@@ -4308,6 +4744,7 @@ window.KP = (function () {
       return applyTarget("excel", { id, name: f ? f.name : "Excel",
         avatar: "📊", status: "Excel 问数" });
     }
+    if (kind === "db") return dbUse(id);
     useTarget(kind, id);
   }
 
@@ -4880,6 +5317,7 @@ window.KP = (function () {
   async function openTargetPicker(kind, switchTo) {
     if (kind === "kb") return setChatKind("kb");
     if (kind === "excel") return openExcelPicker();
+    if (kind === "db") return openDbPicker();
     const endpoints = { agent: "/agents", expert: "/experts",
       team: "/teams", workflow: "/workflows" };
     let items = [];
@@ -4937,6 +5375,8 @@ window.KP = (function () {
       workflow: kind === "workflow" ? item : null, runId: "", steps: [],
       skillIds: arr(item.skill_ids), toolIds: arr(item.tool_ids),
       kbIds: arr(item.kb_ids),
+      dialect: item.dialect || "", tableCount: item.table_count || item.tableCount || 0,
+      lastSql: "",
       remoteKind: item.remote_kind || item.remoteKind || "" };
     if (state.view !== "chat") switchView("chat");
     else mountChatTargets();
@@ -4949,10 +5389,11 @@ window.KP = (function () {
     if (innerWidth >= 1360 && !S.traceClosed) ws.classList.add("trace-open");
     const isFlow = c.kind === "workflow";
     const isExcel = c.kind === "excel";
+    const isDb = c.kind === "db";
     const isExternal = c.kind === "external";
     const isTeam = c.kind === "team";
     ws.innerHTML = `<div class="kp-ws-main">
-        ${isExcel ? '<div class="kp-excel-profile" id="kp-ws-profile"></div>' : ""}
+        ${isExcel || isDb ? '<div class="kp-excel-profile" id="kp-ws-profile"></div>' : ""}
         <div class="kp-ws-msgs" id="kp-ws-msgs"></div>
         <div id="kp-ws-formwrap"></div>
         <div class="kp-ws-composer">
@@ -4962,7 +5403,7 @@ window.KP = (function () {
             <span class="kp-subs" id="kp-ws-subs">${subControlsHTML()}</span>
           </div>
           <div class="kp-file-chips" id="kp-ws-files"></div>
-          <textarea id="kp-ws-input" placeholder="${isFlow ? "补充说明（可选）…" : isExcel ? "针对这张表提问，例如「哪个月销售额最高？」" : isExternal ? "向外部智能体提问…" : "输入消息，Enter 发送，Shift+Enter 换行"}"></textarea>
+          <textarea id="kp-ws-input" placeholder="${isFlow ? "补充说明（可选）…" : isExcel ? "针对这张表提问，例如「哪个月销售额最高？」" : isDb ? "针对该库提问，例如「上个月各部门销售额是多少？」" : isExternal ? "向外部智能体提问…" : "输入消息，Enter 发送，Shift+Enter 换行"}"></textarea>
           <div class="kp-ws-foot">
             ${isExcel || isExternal ? "" : `<button class="add" id="kp-ws-add" title="添加附件">
               <svg width="15" height="15" viewBox="0 0 24 24" fill="none">
@@ -4971,13 +5412,13 @@ window.KP = (function () {
             <span class="kp-attach-txt"><svg width="14" height="14" viewBox="0 0 24 24" fill="none">
               <path d="M21 12.5l-8.4 8.4a5 5 0 0 1-7.1-7.1l8.5-8.5a3.4 3.4 0 0 1 4.8 4.8l-8.5 8.5a1.8 1.8 0 0 1-2.5-2.5l7.9-7.9"
                 stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>附件</span>`}
-            <span class="kp-meta" id="kp-ws-hint">${isFlow ? "填写上方表单后运行" : isExcel ? "问数基于当前文件，不会修改原文件" : isExternal ? "由外部 zdata 运行时执行" : "支持 PDF / Word / Excel / 文本附件"}</span>
+            <span class="kp-meta" id="kp-ws-hint">${isFlow ? "填写上方表单后运行" : isExcel ? "问数基于当前文件，不会修改原文件" : isDb ? "数据库问数 · 只读执行，不会修改数据" : isExternal ? "由外部 zdata 运行时执行" : "支持 PDF / Word / Excel / 文本附件"}</span>
             <button class="btn sm ghost kp-trace-btn" onclick="KP.toggleTrace()" title="运行轨迹">
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none">
                 <path d="M4 19V9M10 19V5M16 19v-7M22 19H2" stroke="currentColor"
                   stroke-width="1.8" stroke-linecap="round"/></svg> 轨迹</button>
-            <button class="send ${isFlow || isExcel ? "" : "icon-only"}" id="kp-ws-send"
-              title="${isFlow ? "运行" : isExcel ? "问数" : "发送"}">${isFlow ? "运行" : isExcel ? "问数" : `<svg width="15" height="15" viewBox="0 0 24 24" fill="none"><path d="M12 19V5M5 12l7-7 7 7" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>`}</button>
+            <button class="send ${isFlow || isExcel || isDb ? "" : "icon-only"}" id="kp-ws-send"
+              title="${isFlow ? "运行" : isExcel || isDb ? "问数" : "发送"}">${isFlow ? "运行" : isExcel || isDb ? "问数" : `<svg width="15" height="15" viewBox="0 0 24 24" fill="none"><path d="M12 19V5M5 12l7-7 7 7" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>`}</button>
           </div>
           <input type="file" id="kp-ws-file" multiple style="display:none">
         </div>
@@ -4990,6 +5431,7 @@ window.KP = (function () {
         <div class="kp-side-ctx">
           <div><b>${E(c.kind === "kb" ? "知识问答" : (c.name || "目标"))}</b></div>
           <div class="kp-meta">${E(c.kind === "excel" ? "Excel 问数"
+            : c.kind === "db" ? "数据库问数 · " + (dbDialectLabel(c.dialect) || "数据库")
             : c.kind === "team" ? "团队 · " + arr(c.members).length + " 人"
             : c.kind === "workflow" ? "工作流 · " + arr((c.workflow || {}).nodes).length + " 节点"
             : "智能体")}</div>
@@ -5025,6 +5467,7 @@ window.KP = (function () {
     if (isFlow) renderWsFlow();
     if (isTeam) renderTeamTimeline();
     if (isExcel && c.id) loadExcelProfile();
+    if (isDb && c.id) loadDbProfile();
   }
 
   function renderWorkflowForm(schema) {
@@ -5079,7 +5522,9 @@ window.KP = (function () {
         ? "填写运行输入，点击「运行」；结果与审批会出现在这里。"
         : c.kind === "excel"
           ? "直接问这张表；也可以先点上面的推荐问题。"
-          : `与「${E(c.name)}」开始对话。可以添加文件或直接提问。`;
+          : c.kind === "db"
+            ? "直接问这个库；查询只读，结果会显示结论、SQL 和数据表。"
+            : `与「${E(c.name)}」开始对话。可以添加文件或直接提问。`;
       box.innerHTML = `<div class="kp-ws-empty">${emptyText}</div>`;
       const main = document.querySelector(".kp-ws-main");
       if (main) main.classList.add("home");
@@ -5094,6 +5539,11 @@ window.KP = (function () {
           <div class="kp-msg-actions"><button onclick="KP.copyMessage(${i})">复制</button>
           <button onclick="KP.wsRegenerate(${i})">重新生成</button></div></div>`;
       }
+      if (chatState().kind === "db" && m.db) {
+        return `<div class="kp-msg assistant" id="kp-ws-last-${i}">${renderDbResult(m, i)}
+          <div class="kp-msg-actions"><button onclick="KP.copyMessage(${i})">复制</button>
+          <button onclick="KP.wsRegenerate(${i})">重新生成</button></div></div>`;
+      }
       const parsed = md2html(m.text || "");
       return `<div class="kp-msg assistant" id="kp-ws-last-${i}">${parsed.html}
         <div class="kp-msg-actions"><button onclick="KP.copyMessage(${i})">复制</button>
@@ -5102,7 +5552,7 @@ window.KP = (function () {
     box.scrollTop = box.scrollHeight;
     const main = document.querySelector(".kp-ws-main");
     if (main) main.classList.toggle("home", !c.messages.length);
-    if (chatState().kind === "excel") setTimeout(mountExcelCharts, 60);
+    if (chatState().kind === "excel" || chatState().kind === "db") setTimeout(mountExcelCharts, 60);
   }
 
   function renderWsFiles() {
@@ -5221,10 +5671,12 @@ window.KP = (function () {
       team: `/api/platform/teams/${c.id}/run`,
       workflow: `/api/platform/workflows/${c.id}/run`,
       excel: "/api/platform/excel/ask",
+      db: `/api/platform/db/sources/${encodeURIComponent(c.id)}/ask`,
       external: "/api/platform/external/run",
     };
     const isExcel = c.kind === "excel";
-    const history = isExcel ? c.messages.filter((m) => m.text)
+    const isDb = c.kind === "db";
+    const history = isExcel || isDb ? c.messages.filter((m) => m.text)
       .slice(-6).map((m) => ({ q: m.role === "user" ? m.text : "",
                                a: m.role === "assistant" ? m.text : "" })) : [];
     const body = c.kind === "external"
@@ -5233,6 +5685,9 @@ window.KP = (function () {
       : isExcel
         ? { file_id: c.id, question: text, history,
             kb_ids: c.kbIds || [] }
+        : isDb
+          ? { question: text, history, kb_ids: c.kbIds || [],
+              last_sql: c.lastSql || "" }
         : isFlow
           ? { input: text, inputs, file_ids: fileIds,
               kb_ids: c.kbIds || [] }
@@ -5275,6 +5730,13 @@ window.KP = (function () {
               `<details class="kp-ws-artifact"><summary>生成的 Python 代码</summary>
                <div class="kp-pre">${E(ev.code)}</div></details>`);
           }
+        } else if (ev.type === "result" && isDb) {
+          if (ev.sql) c.lastSql = ev.sql;
+          c.messages[last] = { role: "assistant", text: ev.summary || "",
+            result: ev.result, chart: ev.chart, sql: ev.sql || "",
+            tables: ev.tables || [], citations: ev.citations || [],
+            trace: ev.trace || {}, mode: ev.mode || "db", db: true };
+          renderWsMessages();
         } else if (ev.type === "result") {
           answer = ev.output || answer;
           c.messages[last].text = answer;
@@ -5336,12 +5798,13 @@ window.KP = (function () {
     const c = chatState();
     const isFlow = c.kind === "workflow";
     const isExcel = c.kind === "excel";
+    const isDb = c.kind === "db";
     const isExternal = c.kind === "external";
     const isTeam = c.kind === "team";
     btn.disabled = false;
     btn.classList.remove("stop");
-    btn.classList.toggle("icon-only", !isFlow && !isExcel);
-    btn.innerHTML = isFlow ? "运行" : isExcel ? "问数" :
+    btn.classList.toggle("icon-only", !isFlow && !isExcel && !isDb);
+    btn.innerHTML = isFlow ? "运行" : isExcel || isDb ? "问数" :
       `<svg width="15" height="15" viewBox="0 0 24 24" fill="none">
         <path d="M12 19V5M5 12l7-7 7 7" stroke="currentColor" stroke-width="2.2"
           stroke-linecap="round" stroke-linejoin="round"/></svg>`;
@@ -5366,7 +5829,7 @@ window.KP = (function () {
     }
     if (!text) return;
     if (c.kind === "workflow") { return toast("工作流请修改表单后重新运行", "err"); }
-    if (c.kind === "excel") {
+    if (c.kind === "excel" || c.kind === "db") {
       const input = el("kp-ws-input");
       input.value = text;
       return wsSend();
@@ -5517,6 +5980,11 @@ window.KP = (function () {
   function init() {
     initPalette();
     bindSlash();
+    // Feature flag: absent router means the module is disabled on this build.
+    api("/api/platform/db/health").catch((e) => {
+      // 401 means the platform requires login, not that the module is absent.
+      if (String(e && e.message || "").includes("404")) delete CHAT_KINDS.db;
+    });
     const side = document.querySelector("#sidebar");
     if (side && localStorage.getItem("knowlens-side") === "1") {
       side.classList.add("collapsed");
@@ -5613,6 +6081,9 @@ window.KP = (function () {
     copyShareLink, doCreateShare, compareVersion, deleteShare, paintShares,
     previewArtifact, wsStop, wsRegenerate,
     excelAskSuggestion, openExcelPicker, openTargetHub, closeTargetHub,
+    dbUse, openDbPicker, openDbManager, dbForm, dbSave, dbTest, dbTestForm,
+    dbIntrospect, dbDelete, dbSchema, dbTable, dbSql, dbRunSql,
+    dbAskSuggestion, dbCopySql, dbExportCsv, dbPortHint,
     openAttachMenu, openKbPlusMenu,
     hubUse, toggleTrace, readNotification, readAllNotifications,
   };

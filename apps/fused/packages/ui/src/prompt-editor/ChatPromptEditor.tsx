@@ -65,6 +65,7 @@ export function ChatPromptEditor({
   inputLeadingContent,
   leadingActions,
   attachmentAction,
+  dataSourceAction,
   betweenCancelAndSubmitAction,
   submitControl,
   inputTestId,
@@ -128,6 +129,10 @@ export function ChatPromptEditor({
     onSelect: () => void;
     testId?: string;
     menuItemTestId?: string;
+  };
+  dataSourceAction?: {
+    label: string;
+    onSelect: () => void;
   };
   /** 行内编辑专用：固定插在取消与主提交之间的第二动作。 */
   betweenCancelAndSubmitAction?: ReactNode;
@@ -198,7 +203,8 @@ export function ChatPromptEditor({
   const workspaceFileDragHint = intl.formatMessage({
     id: "chat.composer.workspaceFileDragHint",
   });
-  const hasActionMenu = Boolean(attachmentAction) || showMentionButton || showSlashButton;
+  const hasActionMenu =
+    Boolean(attachmentAction) || Boolean(dataSourceAction) || showMentionButton || showSlashButton;
 
   useEffect(() => {
     if (!syncInitialValueOnMount) {
@@ -395,6 +401,7 @@ export function ChatPromptEditor({
         actionMenuTitle={actionMenuTitle}
         excludedSlashCommandNames={excludedSlashCommandNames}
         attachmentAction={attachmentAction}
+        dataSourceAction={dataSourceAction}
         disabled={disabled}
         disabledReason={disabledReason}
         inputApiRef={resolvedInputApiRef}

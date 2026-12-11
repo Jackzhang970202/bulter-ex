@@ -2,7 +2,11 @@ import { createProjectId } from "../deps.js";
 import type { ProjectId } from "../deps.js";
 
 export function titleFromInput(input: string): string {
-  const compact = input.trim().replace(/\s+/g, " ");
+  // 隐藏上下文块只给模型看，不能进入会话标题。
+  const visible = input
+    .replace(/<knowlens-datasource>[\s\S]*?<\/knowlens-datasource>/g, "")
+    .trim();
+  const compact = visible.replace(/\s+/g, " ");
   if (!compact) return "Untitled session";
   return compact.length <= 60 ? compact : `${compact.slice(0, 57)}...`;
 }

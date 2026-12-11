@@ -23,6 +23,7 @@ import {
   parsePromptPluginUiContexts,
   type PluginUiModelContext,
 } from "@/plugin-ui/index.js";
+import { stripDataSourceContext } from "@/lib/dataSourceContext.js";
 
 export interface ComposerPromptContexts {
   codeComments: readonly CodeCommentComposerAttachment[];
@@ -78,7 +79,8 @@ export function parseComposerPromptContexts(
   pptxElements: PptxElementReference[];
   pluginUiContexts: PluginUiModelContext[];
 } {
-  const plugin = parsePromptPluginUiContexts(content);
+  const withoutDataSource = stripDataSourceContext(content);
+  const plugin = parsePromptPluginUiContexts(withoutDataSource);
   const pptx = parsePromptPptxElementReferences(plugin.visibleContent);
   const web = parsePromptWebElementContexts(pptx.visibleContent, workspace);
   const code = parsePromptCodeComments(web.visibleContent, workspace);

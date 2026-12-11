@@ -33,6 +33,16 @@ export function createDesktopPlatform(options: {
     pluginSandbox: createDesktopPluginSandboxPlatform(),
     createLocalMediaPreviewUrl: buildLocalMediaPreviewUrl,
     isLocalDevelopmentRuntime: options.isLocalDevelopmentRuntime,
+    knowLensDataSources: window.knowlens.knowLensDataSources
+      ? {
+          list: () => window.knowlens.knowLensDataSources!.list(),
+          create: (input) => window.knowlens.knowLensDataSources!.create(input),
+          update: (id, input) => window.knowlens.knowLensDataSources!.update(id, input),
+          remove: (id) => window.knowlens.knowLensDataSources!.remove(id),
+          test: (id) => window.knowlens.knowLensDataSources!.test(id),
+          introspect: (id) => window.knowlens.knowLensDataSources!.introspect(id),
+        }
+      : undefined,
     selectDirectory: () => window.knowlens.selectDirectory(),
     selectDirectories: () => window.knowlens.selectDirectories(),
     selectFile: () => window.knowlens.selectFile(),

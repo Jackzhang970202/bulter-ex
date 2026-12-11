@@ -48,6 +48,7 @@ import { useHighspeedComposerEntrance } from "@/highspeed/useHighspeedComposerEn
 import {
   type HighspeedCardSnapshot,
   type PlanIdentitySnapshot,
+  type KnowLensDataSource,
   type KnowLensProvider,
 } from "@knowlens/shared";
 import {
@@ -73,6 +74,7 @@ import type {
 import {
   ArrowUpIcon,
   ClipboardPenLineIcon,
+  Database,
   InfoIcon,
   RotateCcwIcon,
   SquareIcon,
@@ -189,6 +191,9 @@ import {
   countComposerPromptContexts,
   serializeComposerPromptContexts,
 } from "@/v4/composer/composerPromptContexts.js";
+import { DataSourcePickerDialog } from "@/v4/composer/DataSourcePickerDialog.js";
+import { appendDataSourceContext } from "@/lib/dataSourceContext.js";
+import { usePlatform } from "@/hooks/usePlatform.js";
 import { useCodeCommentContexts } from "@/v4/composer/useCodeCommentContexts.js";
 import { useWebElementContexts } from "@/v4/composer/useWebElementContexts.js";
 import {
@@ -835,6 +840,12 @@ function ConversationComposerImpl({
   });
   // 对齐旧版 useChatComposer：窗口级 dragover 会在指针进入 ChatView 前预先点亮
   // 整个聊天区与桌面草稿标题栏；workspace payload 的文案优先于系统附件。
+  const platform = usePlatform();
+  const [selectedDataSource, setSelectedDataSource] = useState<KnowLensDataSource | null>(null);
+  const [dataSourcePickerOpen, setDataSourcePickerOpen] = useState(false);
+  useEffect(() => {
+    setSelectedDataSource(null);
+  }, [sessionId]);
   const { externalFileDragging, workspaceFileDragging } = usePromptEditorDragState({
     enableExternalFileDrop: true,
     enableWorkspaceFileDrop: true,
@@ -1785,13 +1796,16 @@ function ConversationComposerImpl({
         // 里没有任何东西解析它），唯一作用是驱动一个已被产品裁掉的 chip，代价却是把一个
         // share URL 塞进发给模型的正文。模型侧内容由隐藏的 shared_context 消息经
         // inputIntent.sharedContextRefs 注入，与正文无关。
-        const promptText = serializeComposerPromptContexts(trimmed, {
-          codeComments: currentCodeCommentContexts,
-          conversationSelections: [],
-          webElements: currentWebElementContexts,
-          pptxElements: currentPptxElementReferences,
-          pluginUiContexts: currentPluginUiContexts,
-        });
+        const promptText = appendDataSourceContext(
+          serializeComposerPromptContexts(trimmed, {
+            codeComments: currentCodeCommentContexts,
+            conversationSelections: [],
+            webElements: currentWebElementContexts,
+            pptxElements: currentPptxElementReferences,
+            pluginUiContexts: currentPluginUiContexts,
+          }),
+          selectedDataSource,
+        );
         const contextAttachmentCount =
           countComposerPromptContexts({
             codeComments: currentCodeCommentContexts,
@@ -1950,6 +1964,7 @@ function ConversationComposerImpl({
       removePluginUiContext,
       pluginUiContexts,
       sessionId,
+      selectedDataSource,
       snapshotDraftOfEditor,
       updateText,
       updateComposerContent,
@@ -2195,6 +2210,17 @@ function ConversationComposerImpl({
     [intl, attachmentsApi.openAttachmentPicker],
   );
 
+  const dataSourceAction = useMemo(
+    () =>
+      platform.knowLensDataSources
+        ? {
+            label: "数据源",
+            onSelect: () => setDataSourcePickerOpen(true),
+          }
+        : undefined,
+    [platform.knowLensDataSources],
+  );
+
   // ── 附件预览网格 ──
   const composerAttachments = attachmentsApi.attachments;
   const orderedComposerAttachments = useMemo(() => {
@@ -2242,12 +2268,34 @@ function ConversationComposerImpl({
       pillWebElementContexts.length === 0 &&
       pptxElementReferences.length === 0 &&
       conversationSelectionReferences.length === 0 &&
-      pluginUiContexts.length === 0
+      pluginUiContexts.length === 0 &&
+      !selectedDataSource
     ) {
       return null;
     }
     return (
       <div className="flex max-w-full flex-col items-start gap-2">
+        {selectedDataSource ? (
+          <div
+            className="flex max-w-full items-center gap-1.5 rounded-lg border border-border bg-card px-2 py-1 text-ui-sm"
+            data-composer-datasource-chip="true"
+          >
+            <Database className="size-3.5 shrink-0 text-foreground-subtle" />
+            <span className="truncate font-medium">{selectedDataSource.name}</span>
+            <span className="shrink-0 text-foreground-subtle">
+              {selectedDataSource.dialect === "mysql" ? "MySQL" : "PostgreSQL"}
+            </span>
+            <button
+              type="button"
+              className="ml-1 rounded p-0.5 text-foreground-subtle hover:bg-accent"
+              aria-label="移除数据源"
+              onClick={() => setSelectedDataSource(null)}
+            >
+              <XIcon className="size-3" />
+            </button>
+          </div>
+        ) : null}
+
         {hasVisibleComposerAttachments ? (
           <Attachments
             variant="inline"
@@ -2581,6 +2629,7 @@ function ConversationComposerImpl({
     clearPptxElementReferences,
     codeCommentContexts,
     composerAttachments,
+    selectedDataSource,
     composerMediaPreviewItems,
     orderedComposerAttachments,
     isHiddenWebElementScreenshot,
@@ -3037,6 +3086,7 @@ function ConversationComposerImpl({
           showMentionButton
           topContent={topContentNode}
           attachmentAction={runtimeBlocked ? undefined : attachmentAction}
+          dataSourceAction={runtimeBlocked ? undefined : dataSourceAction}
           inputTestId={TID_V4_COMPOSER_INPUT}
           inputApiRef={inputApiRef}
           promptHistory={promptHistory}
@@ -3157,6 +3207,11 @@ function ConversationComposerImpl({
           </DialogFooter>
         </DialogContent>
       </Dialog>
+      <DataSourcePickerDialog
+        open={dataSourcePickerOpen}
+        onOpenChange={setDataSourcePickerOpen}
+        onSelect={setSelectedDataSource}
+      />
     </div>
   );
 }

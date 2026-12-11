@@ -3810,6 +3810,7 @@ const zhCN: Record<string, string> = {
   "settings.migration.failedTitle": "失败详情",
   "settings.migration.reason.session_not_found_or_workspace_mismatch":
     "源会话不存在，或已经不匹配当前 workspace 筛选。",
+  "settings.dataSources.title": "数据源",
   "settings.usageTitle": "使用统计",
   "settings.usageDescription": "查看会话活跃度与模型用量的粗略统计。",
   "resourceManager.storage.summaryTotal": "KnowLens 总占用",

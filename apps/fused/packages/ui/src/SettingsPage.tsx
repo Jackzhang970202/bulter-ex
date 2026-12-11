@@ -94,6 +94,7 @@ import { PluginsSection } from "@/settings/PluginsSection.js";
 import { HooksSection } from "@/settings/HooksSection.js";
 import { WorkspaceFileSearchSection } from "@/settings/WorkspaceFileSearchSection.js";
 import { MemorySettingsPage } from "@/settings/MemorySettingsSection.js";
+import { DataSourcesSettingsSection } from "@/settings/DataSourcesSettingsSection.js";
 import { PersonalizationSection } from "@/settings/PersonalizationSection.js";
 import { BrowserSettingsSection } from "@/settings/BrowserSettingsSection.js";
 import { ComputerUseSection } from "@/settings/ComputerUseSection.js";
@@ -1912,6 +1913,8 @@ export function SettingsPage({
                                 handleModelIoFullRetentionEnabledChange
                               }
                             />
+                          ) : activeSection === "dataSources" ? (
+                            <DataSourcesSettingsSection />
                           ) : activeSection === "dataSync" ? (
                             isDesktop ? (
                               <DataSyncSection
